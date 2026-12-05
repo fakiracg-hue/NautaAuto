@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "cu.nauta.auto"
-        minSdk = 26
+        minSdk = 23 // Android 6.0
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"

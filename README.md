@@ -8,7 +8,7 @@ o el bloqueo de la cuenta. Úsela solo con su propia cuenta y bajo su responsabi
 No está afiliada a ETECSA. La sesión abierta **consume saldo/tiempo**.
 
 ## Compilación
-1. Android Studio Hedgehog (2023.1.1) o superior, JDK 17 y SDK 34.
+1. Android Studio Hedgehog (2023.1.1) o superior, JDK 17 y SDK 34. La app funciona desde Android 6.0 (API 23).
 2. *File > Open* sobre la carpeta `NautaAuto` y sincronice (la primera vez descarga dependencias).
 3. Si falta `gradlew`, ejecute `gradle wrapper --gradle-version 8.2` o deje que Android Studio use Gradle 8.2.
 4. APK: `./gradlew assembleDebug` → `app/build/outputs/apk/debug/`.

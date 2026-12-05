@@ -5,8 +5,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.Handler
-import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -17,8 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 enum class Indicator(val label: String) {
     DISCONNECTED("Desconectado"), CONNECTING("Conectando"), CONNECTED("Conectado"), ERROR("Error")
@@ -57,19 +56,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val state = _state.asStateFlow()
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = refresh()
-        override fun onLost(network: Network) = refresh()
+        override fun onAvailable(network: Network) { viewModelScope.launch { refresh() } }
+        override fun onLost(network: Network) { viewModelScope.launch { refresh() } }
     }
 
     init {
-        connectivity.registerNetworkCallback(
-            NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
-                .build(),
-            callback,
-            Handler(Looper.getMainLooper()), // avisos en el hilo principal
-        )
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
+            .build()
+        // La variante con Handler requiere API 26; refresh() solo lanza una corrutina
+        connectivity.registerNetworkCallback(request, callback)
         if (prefs.autoLogin) NautaService.schedule(app)
         refresh()
     }
@@ -77,7 +74,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() = connectivity.unregisterNetworkCallback(callback)
 
     private fun log(message: String) {
-        val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         _state.update { it.copy(log = (listOf("$time  $message") + it.log).take(100)) }
     }
 

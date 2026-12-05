@@ -55,9 +55,12 @@ class NautaService(context: Context, params: WorkerParameters) : CoroutineWorker
             PackageManager.PERMISSION_GRANTED
         ) return
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel("nauta", "Estado de Nauta", NotificationManager.IMPORTANCE_DEFAULT),
-        )
+        // Los canales de notificación existen desde Android 8
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel("nauta", "Estado de Nauta", NotificationManager.IMPORTANCE_DEFAULT),
+            )
+        }
         manager.notify(
             1,
             NotificationCompat.Builder(context, "nauta")
