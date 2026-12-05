@@ -1,0 +1,42 @@
+<Window x:Class="NautaAuto.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NautaAuto" Width="420" Height="700" MinWidth="360" Background="#F5F8FC"
+        FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <Border CornerRadius="0,0,24,24" Padding="24">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#0B4F9E" Offset="0" />
+                        <GradientStop Color="#00695C" Offset="1" />
+                    </LinearGradientBrush>
+                </Border.Background>
+                <TextBlock Text="NautaAuto" Foreground="White" FontSize="28" FontWeight="Bold" />
+            </Border>
+            <Border Background="White" CornerRadius="20" Margin="16" Padding="20">
+                <StackPanel HorizontalAlignment="Stretch">
+                    <TextBlock x:Name="StatusText" Text="● Desconectado" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="DetailText" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8" />
+                    <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="4" Visibility="Collapsed" />
+                    <TextBlock Text="Tiempo restante (última consulta)" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                    <TextBlock x:Name="TimeText" Text="—" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
+            <StackPanel Margin="16,0">
+                <Button x:Name="ConnectButton" Content="Conectar ahora" Height="48" Background="#0B4F9E" Foreground="White" Click="Connect_Click" />
+                <Button Content="Desconectar" Height="36" Margin="0,8" Click="Disconnect_Click" />
+                <CheckBox x:Name="AutoBox" Content="Conectar automáticamente (consume tiempo)" Click="Auto_Click" Margin="0,8" />
+                <CheckBox x:Name="StartupBox" Content="Iniciar con Windows" Click="Startup_Click" />
+                <TextBlock Text="Usuario Nauta" Margin="0,16,0,4" />
+                <TextBox x:Name="UserBox" Padding="6" />
+                <TextBlock Text="Contraseña (en blanco conserva la guardada)" Margin="0,8,0,4" />
+                <PasswordBox x:Name="PasswordBox" Padding="6" />
+                <Button Content="Guardar credenciales" Height="36" Margin="0,8" Click="Save_Click" />
+                <Button Content="Olvidar credenciales y certificado" Height="30" Click="Forget_Click" />
+                <TextBlock Text="Registro de eventos" FontWeight="SemiBold" Margin="0,16,0,4" />
+                <ListBox x:Name="LogList" Height="140" Margin="0,0,0,16" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
