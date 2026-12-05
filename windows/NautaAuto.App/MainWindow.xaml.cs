@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Drawing;
 using System.Net;
 using System.Net.Http;
 using System.Net.Security;
@@ -37,7 +36,7 @@ public partial class MainWindow : Window
 
         _tray = new Forms.NotifyIcon
         {
-            Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
             Text = "NautaAuto",
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip(),
