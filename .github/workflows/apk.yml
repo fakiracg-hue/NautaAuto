@@ -11,6 +11,15 @@ jobs:
           java-version: 17
       - name: Tests y APK
         run: bash gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Verificar APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --verbose "$APK" > firma.txt
+          "$BT/aapt" dump badging "$APK" > info.txt
+          echo "::notice title=Firma::$(grep -E '^Verif' firma.txt | tr '\n' ' ')"
+          echo "::notice title=APK::$(grep -E '^(package|sdkVersion|targetSdkVersion|native-code|testOnly)' info.txt | tr '\n' ' ')"
+          echo "::notice title=Librerias::$(unzip -Z1 "$APK" | grep '^lib/' | tr '\n' ' ')"
       - uses: actions/upload-artifact@v4
         with:
           name: NautaAuto-debug
