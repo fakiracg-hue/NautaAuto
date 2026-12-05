@@ -86,6 +86,7 @@ class NautaRepository(
     private val policy: PortalPolicy = PortalPolicy(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val PERMANENT = Regex("incorrect|saldo|no existe|bloquead", RegexOption.IGNORE_CASE)
     private val mutex = Mutex() // evita dos logins simultáneos (UI + WorkManager)
 
     private fun client(): OkHttpClient = (clientProvider() ?: throw PortalError("Sin red Wi-Fi o Ethernet"))
@@ -141,7 +142,7 @@ class NautaRepository(
         val first = fetch(Request.Builder().url(portalUrl).build())
         if (first.code !in 200..299) throw IOException("El portal respondió HTTP ${first.code}")
         val form = PortalParser.parseLoginForm(first.body, first.url.toString())
-            ?: throw PortalError("No se reconoce el formulario del portal (¿cambió su HTML?)")
+            ?: return LoginResult.Failure("No se reconoce el formulario del portal (¿cambió su HTML?)", retryable = true)
 
         val body = FormBody.Builder().apply {
             form.hidden.forEach { (k, v) -> add(k, v) }
@@ -154,9 +155,12 @@ class NautaRepository(
 
         val uuid = PortalParser.attributeUuid(result.body + " " + result.url)
         if (uuid == null) {
-            PortalParser.alertMessage(result.body)?.let { throw PortalError("Portal: $it") }
+            PortalParser.alertMessage(result.body)?.let {
+                // Solo es definitivo lo que no se arregla solo (clave, saldo, bloqueo)
+                return LoginResult.Failure("Portal: $it", retryable = !PERMANENT.containsMatchIn(it))
+            }
             if (!result.body.contains("Logged in", ignoreCase = true)) {
-                throw PortalError("Respuesta de login no reconocida; revise el portal en el navegador")
+                throw IOException("Respuesta de login no reconocida")
             }
             return LoginResult.Success(PortalParser.time(result.body))
         }

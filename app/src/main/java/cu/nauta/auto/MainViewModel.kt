@@ -67,7 +67,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .build()
         // La variante con Handler requiere API 26; refresh() solo lanza una corrutina
         connectivity.registerNetworkCallback(request, callback)
-        if (prefs.autoLogin) NautaService.schedule(app)
+        if (prefs.autoLogin) {
+            NautaService.schedule(app)
+            ConnectService.start(app)
+        }
+        // Refleja en pantalla lo que hace el servicio
+        viewModelScope.launch {
+            ConnectService.events.collect { event ->
+                if (event == null) return@collect
+                set(event.indicator, event.detail)
+                event.timeLeft?.let { updateTime(it) }
+                _state.update { it.copy(autoLogin = prefs.autoLogin) }
+            }
+        }
         refresh()
     }
 
@@ -111,9 +123,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         prefs.autoLogin = enabled
-        if (enabled) NautaService.schedule(app) else NautaService.cancel(app)
+        if (enabled) {
+            NautaService.schedule(app)
+            ConnectService.start(app)
+        } else {
+            NautaService.cancel(app)
+            ConnectService.stop(app)
+        }
         _state.update { it.copy(autoLogin = enabled) }
-        if (enabled) refresh()
     }
 
     /** Comprueba el estado y, si procede, inicia sesión. */
@@ -122,6 +139,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun connect() = run(manual = true)
 
     private fun run(manual: Boolean) {
+        // En modo automático el servicio es el único que revisa e inicia sesión
+        if (!manual && prefs.autoLogin) {
+            ConnectService.start(app)
+            return
+        }
         if (job?.isActive == true) return
         job = viewModelScope.launch {
             // Pequeña espera para que la red recién conectada tenga IP y DNS

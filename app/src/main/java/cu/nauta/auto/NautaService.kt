@@ -25,6 +25,7 @@ class NautaService(context: Context, params: WorkerParameters) : CoroutineWorker
         val app = applicationContext as NautaApp
         if (!app.prefs.autoLogin) return Result.success()
         val credentials = app.prefs.credentials ?: return Result.success()
+        if (ConnectService.running) return Result.success() // ya hay un vigilante activo
 
         return when (app.repository.checkStatus()) {
             ConnectionStatus.Online, ConnectionStatus.NoNetwork -> Result.success()
@@ -46,7 +47,7 @@ class NautaService(context: Context, params: WorkerParameters) : CoroutineWorker
         }
     }
 
-    private fun retry() = if (runAttemptCount < 5) Result.retry() else Result.success()
+    private fun retry() = Result.retry() // sin límite; WorkManager aumenta la espera
 
     private fun notify(text: String) {
         val context = applicationContext

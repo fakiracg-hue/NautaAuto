@@ -96,6 +96,12 @@ class NautaRepositoryTest {
         assertNull(store.session)
     }
 
+    @Test fun `usuario ya conectado se reintenta`() = runTest {
+        reply(form())
+        reply("""<script>alert("El usuario ya está conectado.");</script>""")
+        assertTrue((repo.login(creds) as LoginResult.Failure).retryable)
+    }
+
     @Test fun `HTML cambiado da un error claro sin enviar credenciales`() = runTest {
         reply("<html><body>Nuevo portal</body></html>")
         val result = repo.login(creds) as LoginResult.Failure

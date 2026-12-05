@@ -37,3 +37,8 @@ No está afiliada a ETECSA. La sesión abierta **consume saldo/tiempo**.
 - Con una VPN activa el portal puede no ser accesible: desactívela para iniciar sesión.
 - Si cierra sesión desde otro sitio, el modo automático volverá a conectar mientras esté activado.
 - `security-crypto` está marcada como obsoleta por Google.
+
+## Reconexión automática
+Con "Conectar automáticamente" activado, un servicio en primer plano reintenta sin límite
+(5, 10, 20, 40 y luego cada 60 s) y revisa cada 30 s cuando hay conexión. Se detiene ante
+errores de clave, saldo o bloqueo, de certificado o de destino no autorizado.
