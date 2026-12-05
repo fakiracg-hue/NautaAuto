@@ -16,6 +16,8 @@ No está afiliada a ETECSA. La sesión abierta **consume saldo/tiempo**.
 
 ## Primer uso
 1. Conéctese al Wi-Fi Nauta y guarde sus credenciales.
+> La huella se fija sola la primera vez que se ve el portal: hágalo en una red Nauta de confianza.
+
 2. Si aparece "Certificado no confiable": Ajustes > *Leer certificado del portal*, compare la huella
    SHA-256 con la que muestra el navegador y acéptela. Si el certificado cambia, repita la comparación.
 3. Pulse *Conectar ahora*. Active el modo automático solo cuando el manual funcione.

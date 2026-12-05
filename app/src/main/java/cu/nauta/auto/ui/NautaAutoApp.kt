@@ -174,6 +174,9 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
         OutlinedTextField(
             password, { password = it },
             label = { Text("Contraseña") },
+            supportingText = {
+                if (state.hasCredentials) Text("Ya hay una guardada o en uso; déjela en blanco para conservarla")
+            },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
@@ -186,12 +189,12 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 vm.save(user, password, keep)
-                if (password.isNotEmpty()) { password = ""; onSaved() }
+                if (password.isNotEmpty() || state.hasCredentials) { password = ""; onSaved() }
             }) { Text("Guardar") }
             TextButton(onClick = { vm.forget(); user = ""; password = "" }) { Text("Borrar") }
         }
         Text(
-            "Certificado fijado: " + (state.pin?.let { it.take(16) + "…" } ?: "ninguno (solo los del sistema)"),
+            "Certificado fijado: " + (state.pin?.let { it.take(16) + "…" } ?: "se leerá al ver el portal"),
             style = MaterialTheme.typography.bodySmall,
         )
         OutlinedButton(onClick = { vm.fetchPin() }) { Text("Leer certificado del portal") }

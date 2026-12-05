@@ -9,6 +9,19 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Misma clave de prueba en cada compilación: permite actualizar sin perder datos.
+      # Se guarda en la caché de Actions, no en el repositorio.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - name: Crear clave de prueba si falta
+        run: |
+          mkdir -p ~/.android
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "::notice title=Clave::$(keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i SHA-256)"
       - name: Tests y APK
         run: bash gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
       - name: Verificar APK
@@ -16,6 +29,7 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --verbose "$APK" > firma.txt
+          echo "::notice title=Firmante::$("$BT/apksigner" verify --print-certs "$APK" | grep 'SHA-256')"
           "$BT/aapt" dump badging "$APK" > info.txt
           echo "::notice title=Firma::$(grep -E '^Verif' firma.txt | tr '\n' ' ')"
           echo "::notice title=APK::$(grep -E '^(package|sdkVersion|targetSdkVersion|native-code|testOnly)' info.txt | tr '\n' ' ')"

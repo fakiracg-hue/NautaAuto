@@ -91,17 +91,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun set(indicator: Indicator, detail: String) {
-        _state.update { it.copy(indicator = indicator, detail = detail) }
+        _state.update { it.copy(indicator = indicator, detail = detail, pin = prefs.certPin) }
         log("${indicator.label}: $detail")
     }
 
     fun save(username: String, password: String, remember: Boolean) {
         val user = username.trim().lowercase()
-        if (!Regex("""[^@\s]+@nauta\.(com|co)\.cu""").matches(user) || password.isEmpty()) {
+        // Contraseña en blanco = conservar la guardada del mismo usuario
+        val secret = password.ifEmpty { sessionCredentials?.takeIf { it.username == user }?.password.orEmpty() }
+        if (!Regex("""[^@\s]+@nauta\.(com|co)\.cu""").matches(user) || secret.isEmpty()) {
             log("Revise el usuario (usuario@nauta.com.cu o @nauta.co.cu) y la contraseña")
             return
         }
-        val credentials = Credentials(user, password)
+        val credentials = Credentials(user, secret)
         sessionCredentials = credentials
         prefs.credentials = if (remember) credentials else null
         if (!remember) setAutoLogin(false)
