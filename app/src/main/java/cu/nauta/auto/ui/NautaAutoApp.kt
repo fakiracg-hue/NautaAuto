@@ -1,0 +1,219 @@
+package cu.nauta.auto.ui
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cu.nauta.auto.Indicator
+import cu.nauta.auto.MainViewModel
+import cu.nauta.auto.R
+import cu.nauta.auto.UiState
+
+@Composable
+fun NautaAutoApp(vm: MainViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    var editing by rememberSaveable { mutableStateOf(!state.hasCredentials) }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    state.candidatePin?.let { CertificateDialog(it, vm::answerPin) }
+
+    Scaffold(
+        bottomBar = {
+            ConnectBar(state, onConnect = vm::connect, onDisconnect = vm::disconnect)
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+        ) {
+            item { Header(state) }
+            item { ConnectionStatusCard(state, Modifier.padding(horizontal = 16.dp)) }
+            item {
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Conectar automáticamente", style = MaterialTheme.typography.titleMedium)
+                            Text("La sesión abierta consume tiempo", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = state.autoLogin, onCheckedChange = vm::setAutoLogin)
+                    }
+                    TextButton(onClick = { editing = !editing }) {
+                        Text(if (editing) "Ocultar ajustes" else "Ajustes de la cuenta")
+                    }
+                    AnimatedVisibility(editing) { AccountSettings(state, vm) { editing = false } }
+                }
+            }
+            item { EventLog(state.log) }
+        }
+    }
+}
+
+@Composable
+private fun Header(state: UiState) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.linearGradient(listOf(BrandBlue, BrandTeal)),
+                RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
+            )
+            .padding(24.dp),
+    ) {
+        Column {
+            Text("NautaAuto", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+            Text(
+                state.savedUser.ifEmpty { "Configure su cuenta Nauta" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.9f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** Botón principal fijo abajo, con elevación y escala animadas al pulsar. */
+@Composable
+private fun ConnectBar(state: UiState, onConnect: () -> Unit, onDisconnect: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val elevation by animateDpAsState(if (pressed) 2.dp else 8.dp, label = "elevacion")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "escala")
+    val connecting = state.indicator == Indicator.CONNECTING
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val enabled = state.hasCredentials && !connecting
+        Button(
+            onClick = onConnect,
+            enabled = enabled,
+            interactionSource = interaction,
+            shape = RoundedCornerShape(20.dp),
+            // La sombra se controla con el estado para animarla
+            elevation = null,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                    shadowElevation = if (enabled) elevation.toPx() else 0f
+                    shape = RoundedCornerShape(20.dp)
+                },
+        ) {
+            if (connecting) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(painterResource(R.drawable.ic_bolt), contentDescription = null)
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(if (connecting) "Conectando…" else "Conectar ahora")
+        }
+        TextButton(onClick = onDisconnect) { Text("Desconectar") }
+    }
+}
+
+@Composable
+private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Unit) {
+    var user by rememberSaveable { mutableStateOf(state.savedUser) }
+    // remember (no saveable): la contraseña no se escribe en el estado guardado
+    var password by remember { mutableStateOf("") }
+    var keep by rememberSaveable { mutableStateOf(true) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            user, { user = it },
+            label = { Text("Usuario Nauta") },
+            placeholder = { Text("usuario@nauta.com.cu") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            password, { password = it },
+            label = { Text("Contraseña") },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(keep, { keep = it })
+            Text("Guardar credenciales cifradas")
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                vm.save(user, password, keep)
+                if (password.isNotEmpty()) { password = ""; onSaved() }
+            }) { Text("Guardar") }
+            TextButton(onClick = { vm.forget(); user = ""; password = "" }) { Text("Borrar") }
+        }
+        Text(
+            "Certificado fijado: " + (state.pin?.let { it.take(16) + "…" } ?: "ninguno (solo los del sistema)"),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(onClick = { vm.fetchPin() }) { Text("Leer certificado del portal") }
+    }
+}
+
+@Composable
+private fun EventLog(log: List<String>) {
+    SectionCard {
+        Text("Registro de eventos", style = MaterialTheme.typography.titleMedium)
+        if (log.isEmpty()) Text("Sin eventos todavía", style = MaterialTheme.typography.bodySmall)
+        log.take(30).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+}
+
+@Composable
+private fun CertificateDialog(pin: String, onAnswer: (Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        title = { Text("¿Confiar en este certificado?") },
+        text = { Text("Compare esta huella SHA-256 con la que muestra su navegador en el portal:\n\n$pin") },
+        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text("Confiar") } },
+        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("Cancelar") } },
+    )
+}
