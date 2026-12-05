@@ -14,6 +14,13 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    // Usa siempre la clave de prueba de ~/.android, si existe
+    signingConfigs {
+        getByName("debug") {
+            val key = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            if (key.exists()) storeFile = key
+        }
+    }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.8" } // compatible con Kotlin 1.9.22
     compileOptions {
