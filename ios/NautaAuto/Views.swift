@@ -1,7 +1,7 @@
 import SwiftUI
 
-private let brandBlue = Color(red: 0.043, green: 0.31, blue: 0.62)
-private let brandTeal = Color(red: 0, green: 0.41, blue: 0.36)
+private let brandBlue = Color(red: 0.145, green: 0.388, blue: 0.922)
+private let brandPurple = Color(red: 0.416, green: 0.247, blue: 0.878)
 
 struct ActivationView: View {
     @ObservedObject var model: AppModel
@@ -10,6 +10,7 @@ struct ActivationView: View {
     var body: some View {
         VStack(spacing: 16) {
             Spacer()
+            Image("logo_full").resizable().scaledToFit().frame(width: 160, height: 160)
             Text("NautaAuto").font(.largeTitle.bold())
             Text("Introduzca la clave de activación")
             TextField("Clave de activación", text: $key)
@@ -34,7 +35,7 @@ struct HomeView: View {
 
     private var color: Color {
         switch model.indicator {
-        case .connected: return brandTeal
+        case .connected: return Color(red: 0, green: 0.41, blue: 0.36)
         case .connecting: return .orange
         case .error: return .red
         case .disconnected: return .gray
@@ -57,6 +58,7 @@ struct HomeView: View {
                 actions
                 settings
                 logCard
+                aboutCard
             }
             .padding(.bottom, 24)
         }
@@ -64,16 +66,26 @@ struct HomeView: View {
         .onAppear { user = model.savedUser; editing = !model.hasCredentials }
     }
 
+    /// Encabezado con degradado y el logo de JCell sobre una insignia blanca.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(.white)
-            Text(model.savedUser.isEmpty ? "Configure su cuenta Nauta" : model.savedUser)
-                .foregroundColor(.white.opacity(0.9))
+        HStack(spacing: 16) {
+            Image("logo_mark")
+                .resizable().scaledToFit()
+                .padding(6)
+                .frame(width: 72, height: 72)
+                .background(Color.white)
+                .cornerRadius(20)
+                .accessibilityLabel("Logo de JCell Taller de Celulares")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(.white)
+                Text(model.savedUser.isEmpty ? "Configure su cuenta Nauta" : model.savedUser)
+                    .foregroundColor(.white.opacity(0.9))
+            }
+            Spacer()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
         .background(
-            LinearGradient(colors: [brandBlue, brandTeal], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(colors: [brandBlue, brandPurple], startPoint: .topLeading, endPoint: .bottomTrailing)
                 .clipShape(RoundedRectangle(cornerRadius: 28))
                 .ignoresSafeArea(edges: .top)
         )
@@ -91,8 +103,8 @@ struct HomeView: View {
                 Text(model.detail).multilineTextAlignment(.center).foregroundColor(.secondary)
             }
             VStack(spacing: 2) {
-                Text("Tiempo restante (última consulta)").font(.caption)
-                Text(model.timeLeft).font(.title.bold())
+                Text("Tiempo restante").font(.caption)
+                Text(model.timeLeft).font(.title.bold().monospacedDigit())
             }
             .frame(maxWidth: .infinity)
             .padding(12)
@@ -113,15 +125,16 @@ struct HomeView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.hasCredentials || model.indicator == .connecting)
-            Button("Desconectar") { model.disconnect() }
+            Button("Desconectar (pausa de 10 min)") { model.disconnect() }
         }
         .padding(.horizontal, 16)
     }
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle("Conectar automáticamente (solo con la app abierta)", isOn: Binding(
-                get: { model.autoLogin }, set: { model.setAuto($0) }))
+            Text("Reconexión automática siempre activa").font(.headline)
+            Text("Funciona con la app abierta; la pantalla no se apaga sola. La sesión abierta consume tiempo.")
+                .font(.caption).foregroundColor(.secondary)
             Toggle("Avisos de voz y notificación", isOn: Binding(
                 get: { model.voice }, set: { model.setVoice($0) }))
             Button(editing ? "Ocultar ajustes" : "Ajustes de la cuenta") { editing.toggle() }
@@ -139,7 +152,9 @@ struct HomeView: View {
                     Button("Borrar", role: .destructive) { model.forget(); user = ""; password = "" }
                 }
             }
+            Text(model.certInfo).font(.caption).foregroundColor(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))
         .cornerRadius(20)
@@ -155,6 +170,21 @@ struct HomeView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground))
+        .cornerRadius(20)
+        .padding(.horizontal, 16)
+    }
+
+    /// Créditos de la aplicación.
+    private var aboutCard: some View {
+        VStack(spacing: 6) {
+            Image("logo_full").resizable().scaledToFit().frame(width: 140, height: 140)
+            Text("Aplicación desarrollada y distribuida por JCell Taller de Telefonía Móvil")
+                .multilineTextAlignment(.center)
+            Text("Creador: Adiel Chirolde García").font(.headline)
+        }
+        .frame(maxWidth: .infinity)
         .padding(16)
         .background(Color(.secondarySystemGroupedBackground))
         .cornerRadius(20)

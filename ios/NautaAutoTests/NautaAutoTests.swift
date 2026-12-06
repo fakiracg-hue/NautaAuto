@@ -96,6 +96,13 @@ final class LogicTests: XCTestCase {
         XCTAssertFalse(Activation.isValid("A900919E"))
     }
 
+    func testTiempo() {
+        XCTAssertEqual(TimeFormat.parse("01:30:00"), 5400)
+        XCTAssertEqual(TimeFormat.format(5400), "01:30:00")
+        XCTAssertNil(TimeFormat.parse("—"))
+        XCTAssertEqual(TimeFormat.format(-3), "00:00:00")
+    }
+
     func testEspera() {
         XCTAssertEqual((0...5).map { Portal.retryDelay($0) }, [30, 5, 10, 20, 40, 60])
     }

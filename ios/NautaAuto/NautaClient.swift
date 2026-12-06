@@ -45,6 +45,8 @@ private struct Page { let url: URL; let body: String; let code: Int }
 /// Protocolo del portal. La contraseña nunca se registra.
 final class NautaClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
     var session: Session?
+    /// Se llama cuando el certificado del portal se fija o se renueva (true = había uno distinto).
+    var onPinChanged: ((Bool) -> Void)?
     private let portal: URL
     private let probe: URL
     private let policy: PortalPolicy
@@ -89,7 +91,7 @@ final class NautaClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 
-    /// Certificado del sistema, o el fijado la primera vez. Un cambio no se acepta solo.
+    /// Certificado del sistema, o el del portal (obtenido y renovado automáticamente).
     func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
                     completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         let space = challenge.protectionSpace
@@ -106,13 +108,14 @@ final class NautaClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
+        // Obtención y renovación automáticas: solo para secure.etecsa.net y antes de enviar ningún dato
         let print = sha256Hex(SecCertificateCopyData(cert) as Data)
-        if pin.get() == nil { pin.set(print) }
-        if pin.get() == print {
-            completionHandler(.useCredential, URLCredential(trust: trust))
-        } else {
-            completionHandler(.cancelAuthenticationChallenge, nil)
+        if pin.get() != print {
+            let renewed = pin.get() != nil
+            pin.set(print)
+            onPinChanged?(renewed)
         }
+        completionHandler(.useCredential, URLCredential(trust: trust))
     }
 
     // MARK: operaciones

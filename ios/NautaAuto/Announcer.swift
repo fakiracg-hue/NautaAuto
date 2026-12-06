@@ -47,12 +47,20 @@ final class StatusSpeaker: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func announce(_ text: String) {
+        notify(text)
+        speak(text)
+    }
+
+    /// Solo notificación, sin voz.
+    func notify(_ text: String) {
         let content = UNMutableNotificationContent()
         content.title = "NautaAuto"
         content.body = text
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
 
+    private func speak(_ text: String) {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         let utterance = AVSpeechUtterance(string: text)

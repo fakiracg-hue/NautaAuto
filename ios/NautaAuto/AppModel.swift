@@ -14,6 +14,7 @@ enum Indicator: String {
     }
 }
 
+/// La reconexión automática es permanente: un único bucle hace todo el trabajo mientras la app está abierta.
 @MainActor
 final class AppModel: ObservableObject {
     @Published var indicator: Indicator = .disconnected
@@ -22,18 +23,26 @@ final class AppModel: ObservableObject {
     @Published var log: [String] = []
     @Published var activated: Bool
     @Published var activationError = false
-    @Published var autoLogin: Bool
     @Published var voice: Bool
     @Published var savedUser: String
     @Published var hasCredentials: Bool
+    @Published var certInfo = ""
 
     private let store: Store
     private let client: NautaClient
     private let speaker = StatusSpeaker()
     private let announcer = AnnounceLogic()
     private let monitor = NWPathMonitor()
-    private var autoTask: Task<Void, Never>?
-    private var busy = false
+    private var loopTask: Task<Void, Never>?
+    private var clock: Timer?
+    private var pausedUntil = Date.distantPast
+    private var blocked = false
+    private var wakeFlag = false
+    private var started = false
+
+    // Contador local del tiempo restante: se resincroniza con el portal, pero avanza cada segundo
+    private var baseSeconds: Int?
+    private var baseAt: TimeInterval = 0
 
     init() {
         let s = Store()
@@ -41,18 +50,40 @@ final class AppModel: ObservableObject {
         client = NautaClient(pin: CertPin(get: { s.certPin }, set: { s.certPin = $0 }))
         client.session = s.session
         activated = s.activated
-        autoLogin = s.autoLogin
         voice = s.voice
         savedUser = s.user
         hasCredentials = !s.user.isEmpty && !s.password.isEmpty
+        certInfo = Self.certText(s.certPin)
+        client.onPinChanged = { [weak self] renewed in
+            Task { @MainActor in
+                guard let self = self else { return }
+                self.certInfo = Self.certText(self.store.certPin)
+                if renewed {
+                    self.addLog("Certificado del portal actualizado automáticamente")
+                    if self.voice { self.speaker.notify("Certificado del portal actualizado automáticamente") }
+                }
+            }
+        }
+    }
+
+    private static func certText(_ pin: String?) -> String {
+        pin.map { "Certificado del portal: obtenido automáticamente (\($0.prefix(16))…)" }
+            ?? "Certificado del portal: se obtiene solo al ver el portal"
     }
 
     func start() {
+        guard !started else { return }
+        started = true
         speaker.requestPermission()
-        // Al cambiar la red (mientras la app está abierta) se vuelve a comprobar
-        monitor.pathUpdateHandler = { [weak self] _ in Task { @MainActor in self?.refresh() } }
+        // Mientras la app esté abierta, la pantalla no se apaga: así iOS no la suspende
+        UIApplication.shared.isIdleTimerDisabled = true
+        // Al cambiar la red se reintenta de inmediato
+        monitor.pathUpdateHandler = { [weak self] _ in Task { @MainActor in self?.kick(clearBlock: false) } }
         monitor.start(queue: DispatchQueue(label: "nauta.red"))
-        refresh()
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.renderTime() }
+        }
+        startLoop()
     }
 
     private func addLog(_ text: String) {
@@ -63,10 +94,35 @@ final class AppModel: ObservableObject {
     }
 
     private func set(_ i: Indicator, _ d: String) {
+        let changed = indicator != i || detail != d
         indicator = i
         detail = d
+        renderTime()
+        guard changed else { return } // sin repetir en el registro
         addLog("\(i.rawValue): \(d)")
         if let phrase = announcer.next(i.conn), voice { speaker.announce(phrase) }
+    }
+
+    // MARK: tiempo restante
+
+    private func currentSeconds() -> Int? {
+        guard let base = baseSeconds else { return nil }
+        return max(0, base - Int(ProcessInfo.processInfo.systemUptime - baseAt))
+    }
+
+    private func syncTime(_ text: String, force: Bool) {
+        guard let fromPortal = TimeFormat.parse(text) else { return }
+        // Solo se corrige si hay una diferencia apreciable, para que no salte de un lado a otro
+        if force || currentSeconds() == nil || abs((currentSeconds() ?? 0) - fromPortal) > 90 {
+            baseSeconds = fromPortal
+            baseAt = ProcessInfo.processInfo.systemUptime
+        }
+        renderTime()
+    }
+
+    private func renderTime() {
+        let text = indicator == .connected ? currentSeconds().map(TimeFormat.format) ?? "—" : "—"
+        if timeLeft != text { timeLeft = text }
     }
 
     // MARK: acciones
@@ -77,7 +133,7 @@ final class AppModel: ObservableObject {
             activated = true
             activationError = false
             addLog("Aplicación activada")
-            refresh()
+            kick(clearBlock: true)
         } else {
             activationError = true
         }
@@ -95,16 +151,16 @@ final class AppModel: ObservableObject {
         savedUser = u
         hasCredentials = true
         addLog("Credenciales guardadas en el llavero")
+        kick(clearBlock: true) // reintenta ya, también si estaba detenido por datos erróneos
     }
 
     func forget() {
-        setAuto(false)
         store.user = ""
         store.password = ""
-        store.certPin = nil
         savedUser = ""
         hasCredentials = false
-        addLog("Credenciales y certificado borrados")
+        baseSeconds = nil
+        addLog("Credenciales borradas")
     }
 
     func setVoice(_ on: Bool) {
@@ -112,60 +168,81 @@ final class AppModel: ObservableObject {
         store.voice = on
     }
 
-    func setAuto(_ on: Bool) {
-        autoLogin = on
-        store.autoLogin = on
-        autoTask?.cancel()
-        autoTask = nil
-        if on { startAuto() }
-    }
+    /// Reintento inmediato; también anula cualquier pausa.
+    func connect() { kick(clearBlock: true) }
 
-    func connect() {
-        guard activated else { return }
-        Task { _ = await attempt(allowLogin: true) }
-    }
+    func refresh() { kick(clearBlock: false) }
 
+    /// Cierra la sesión y pausa la reconexión automática unos minutos.
     func disconnect() {
-        setAuto(false) // si no, volvería a conectarse
+        pausedUntil = Date().addingTimeInterval(10 * 60)
         Task {
             if await client.logout() {
                 store.session = nil
-                timeLeft = "—"
-                set(.disconnected, "Sesión cerrada")
+                baseSeconds = nil
+                set(.disconnected, "Sesión cerrada; reconexión automática en pausa 10 min")
             } else {
                 set(.error, "No se pudo cerrar la sesión; use el portal en el navegador")
             }
         }
     }
 
-    func refresh() {
-        guard activated else { return }
-        if autoLogin { startAuto() } else { Task { _ = await attempt(allowLogin: false) } }
+    // MARK: bucle permanente
+
+    private func kick(clearBlock: Bool) {
+        if clearBlock {
+            blocked = false
+            pausedUntil = .distantPast
+        }
+        wakeFlag = true
     }
 
-    /// Reintenta sin límite mientras la app esté abierta.
-    private func startAuto() {
-        autoTask?.cancel()
-        autoTask = Task {
+    /// Espera, pero se despierta antes si cambia la red o el usuario pide reintentar.
+    private func sleep(_ seconds: TimeInterval) async {
+        let end = Date().addingTimeInterval(seconds)
+        while !Task.isCancelled && !wakeFlag && Date() < end {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        wakeFlag = false
+    }
+
+    private func startLoop() {
+        guard loopTask == nil else { return }
+        loopTask = Task {
             var failures = 0
-            while !Task.isCancelled && autoLogin && activated {
-                let (ok, retry) = await attempt(allowLogin: true)
-                if !retry { setAuto(false); break }
-                failures = ok ? 0 : failures + 1
-                try? await Task.sleep(nanoseconds: UInt64(Portal.retryDelay(failures) * 1_000_000_000))
+            while !Task.isCancelled {
+                if !activated { await sleep(2); continue }
+                if !hasCredentials {
+                    set(.disconnected, "Guarde sus credenciales")
+                    await sleep(30)
+                    continue
+                }
+                if blocked {
+                    set(.disconnected, "Detenido: revise usuario y contraseña y pulse Conectar ahora")
+                    await sleep(30)
+                    continue
+                }
+                let paused = pausedUntil.timeIntervalSinceNow
+                if paused > 0 {
+                    set(.disconnected, "Reconexión en pausa")
+                    await sleep(min(paused, 30))
+                    continue
+                }
+                let (connected, retry) = await attempt()
+                // Insistir con datos erróneos (clave, saldo, bloqueo) puede bloquear la cuenta
+                if !retry { blocked = true }
+                failures = connected ? 0 : failures + 1
+                await sleep(Portal.retryDelay(failures))
             }
         }
     }
 
-    /// Un ciclo de comprobación y, si procede, login. Devuelve (conectado, se puede reintentar).
-    private func attempt(allowLogin: Bool) async -> (Bool, Bool) {
-        if busy { return (false, true) }
-        busy = true
-        defer { busy = false }
+    /// Un ciclo de comprobación y login. Devuelve (conectado, se puede reintentar).
+    private func attempt() async -> (Bool, Bool) {
         switch await client.check() {
         case .online:
             set(.connected, "Hay Internet")
-            if let t = await client.timeLeft() { timeLeft = t }
+            if let t = await client.timeLeft() { syncTime(t, force: false) }
             return (true, true)
         case .unreachable:
             set(.error, "Sin red Wi-Fi o el portal no responde")
@@ -173,17 +250,12 @@ final class AppModel: ObservableObject {
         case .needsLogin:
             break
         }
-        let password = store.password
-        guard allowLogin, hasCredentials, !password.isEmpty else {
-            set(.disconnected, hasCredentials ? "El portal requiere iniciar sesión" : "Guarde sus credenciales")
-            return (false, !allowLogin)
-        }
         set(.connecting, "Iniciando sesión…")
-        let result = await client.login(user: store.user, password: password)
+        let result = await client.login(user: store.user, password: store.password)
         store.session = client.session
         if result.ok {
             set(.connected, result.message)
-            timeLeft = result.timeLeft ?? "—"
+            if let t = result.timeLeft { syncTime(t, force: true) }
         } else {
             set(.error, result.message)
         }
