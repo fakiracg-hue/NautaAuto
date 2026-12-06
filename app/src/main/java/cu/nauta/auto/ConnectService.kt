@@ -75,7 +75,7 @@ class ConnectService : Service() {
                                     // Insistir (clave errónea, sin saldo) puede bloquear la cuenta
                                     app.prefs.autoLogin = false
                                     publish(ServiceEvent(Indicator.ERROR, "Automático desactivado: ${result.message}"))
-                                    stopForeground(STOP_FOREGROUND_DETACH)
+                                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
                                     break
                                 }
                             }
@@ -95,16 +95,19 @@ class ConnectService : Service() {
 
     private fun publish(event: ServiceEvent) {
         _events.value = event
-        getSystemService(NotificationManager::class.java)
+        (application as NautaApp).announcer.update(event.indicator)
+        ContextCompat.getSystemService(this, NotificationManager::class.java)!!
             .notify(ID, notification("${event.indicator.label}: ${event.detail}"))
     }
 
     private fun notification(text: String): Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Conexión automática", NotificationManager.IMPORTANCE_LOW),
-        )
+        if (Build.VERSION.SDK_INT >= 26) {
+            ContextCompat.getSystemService(this, NotificationManager::class.java)!!.createNotificationChannel(
+                NotificationChannel(CHANNEL, "Conexión automática", NotificationManager.IMPORTANCE_LOW),
+            )
+        }
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+            this, 0, Intent(this, MainActivity::class.java), if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0,
         )
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_nauta)

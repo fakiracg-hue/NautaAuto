@@ -54,6 +54,11 @@ class SecurePrefs(context: Context) : SessionStore {
         get() = prefs.getBoolean("auto", false)
         set(v) = put { putBoolean("auto", v) }
 
+    /** Avisos de voz y notificación al cambiar la conexión. */
+    var voice: Boolean
+        get() = prefs.getBoolean("voice", true)
+        set(v) = put { putBoolean("voice", v) }
+
     /** Huella SHA-256 del certificado del portal, en hexadecimal. */
     var certPin: String?
         get() = prefs.getString("pin", null)

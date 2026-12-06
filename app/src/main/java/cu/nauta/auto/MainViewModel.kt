@@ -1,5 +1,6 @@
 package cu.nauta.auto
 
+import androidx.core.content.ContextCompat
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
@@ -30,6 +31,7 @@ data class UiState(
     val savedUser: String = "",
     val hasCredentials: Boolean = false,
     val autoLogin: Boolean = false,
+    val voice: Boolean = true,
     val pin: String? = null,
     val candidatePin: String? = null,
     val log: List<String> = emptyList(),
@@ -39,7 +41,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NautaApp
     private val prefs = app.prefs
     private val repository = app.repository
-    private val connectivity = app.getSystemService(ConnectivityManager::class.java)
+    private val connectivity = ContextCompat.getSystemService(app, ConnectivityManager::class.java)!!
 
     // Credenciales no guardadas: viven solo mientras la app esté abierta
     private var sessionCredentials: Credentials? = prefs.credentials
@@ -50,6 +52,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             savedUser = prefs.credentials?.username.orEmpty(),
             hasCredentials = prefs.credentials != null,
             autoLogin = prefs.autoLogin,
+            voice = prefs.voice,
             pin = prefs.certPin,
         ),
     )
@@ -92,6 +95,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun set(indicator: Indicator, detail: String) {
         _state.update { it.copy(indicator = indicator, detail = detail, pin = prefs.certPin) }
+        app.announcer.update(indicator)
         log("${indicator.label}: $detail")
     }
 
@@ -117,6 +121,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         setAutoLogin(false)
         _state.update { it.copy(savedUser = "", hasCredentials = false) }
         log("Credenciales borradas")
+    }
+
+    fun setVoice(enabled: Boolean) {
+        prefs.voice = enabled
+        _state.update { it.copy(voice = enabled) }
     }
 
     fun setAutoLogin(enabled: Boolean) {

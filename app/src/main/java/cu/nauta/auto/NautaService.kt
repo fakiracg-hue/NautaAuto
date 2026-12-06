@@ -55,7 +55,7 @@ class NautaService(context: Context, params: WorkerParameters) : CoroutineWorker
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
-        val manager = context.getSystemService(NotificationManager::class.java)
+        val manager = ContextCompat.getSystemService(context, NotificationManager::class.java)!!
         // Los canales de notificación existen desde Android 8
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(

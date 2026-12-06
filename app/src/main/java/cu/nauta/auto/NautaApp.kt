@@ -5,6 +5,7 @@ import android.app.Application
 /** Instancias únicas compartidas por la UI y el Worker. */
 class NautaApp : Application() {
     val prefs by lazy { SecurePrefs(this) }
+    val announcer by lazy { StatusAnnouncer(this) { prefs.voice } }
     val repository by lazy { NautaRepository({ buildClient(this, pinOnFirstUse()) }, prefs) }
 
     /**

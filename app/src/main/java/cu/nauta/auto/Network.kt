@@ -1,5 +1,6 @@
 package cu.nauta.auto
 
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -47,7 +48,7 @@ private class PinnedTrustManager(private val pin: String?) : X509TrustManager {
 /** Red Wi-Fi o Ethernet, aunque Android prefiera los datos móviles. */
 @Suppress("DEPRECATION")
 fun localNetwork(context: Context): Network? {
-    val cm = context.getSystemService(ConnectivityManager::class.java)
+    val cm = ContextCompat.getSystemService(context, ConnectivityManager::class.java)!!
     return cm.allNetworks.firstOrNull { n ->
         val c = cm.getNetworkCapabilities(n) ?: return@firstOrNull false
         !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&

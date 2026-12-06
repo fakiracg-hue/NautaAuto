@@ -64,6 +64,13 @@ fun NautaAutoApp(vm: MainViewModel) {
                         }
                         Switch(checked = state.autoLogin, onCheckedChange = vm::setAutoLogin)
                     }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Avisos de voz", style = MaterialTheme.typography.titleMedium)
+                            Text("Notificación y voz al perder o recuperar la conexión", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = state.voice, onCheckedChange = vm::setVoice)
+                    }
                     TextButton(onClick = { editing = !editing }) {
                         Text(if (editing) "Ocultar ajustes" else "Ajustes de la cuenta")
                     }
