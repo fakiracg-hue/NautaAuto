@@ -104,6 +104,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Al abrir la app se despierta al servicio para comprobar enseguida. */
+    fun refresh() = wakeService()
+
     private fun log(message: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         _state.update { it.copy(log = (listOf("$time  $message") + it.log).take(100)) }
