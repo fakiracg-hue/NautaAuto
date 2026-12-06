@@ -12,6 +12,7 @@ public class Settings
     public string User { get; set; } = "";
     public string Password { get; set; } = "";
     public bool AutoConnect { get; set; }
+    public bool Voice { get; set; } = true;
     public string? CertPin { get; set; }
     public Session? Session { get; set; }
 

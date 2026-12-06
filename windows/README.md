@@ -10,3 +10,8 @@
 - Si mueve el .exe, vuelva a marcar "Iniciar con Windows".
 
 Compilar: `dotnet publish NautaAuto.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`
+
+## Avisos de voz
+Al perder, reconectar y recuperar la conexión se muestra una notificación y se dice la frase con una voz
+femenina en español del sistema (por ejemplo Sabina o Helena). Si no hay voz en español instalada, usa la
+predeterminada: instálela en Configuración > Hora e idioma > Voz. Se puede desactivar en la ventana.

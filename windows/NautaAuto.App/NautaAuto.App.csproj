@@ -10,6 +10,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Speech" Version="10.*" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.*" />
     <ProjectReference Include="../NautaAuto.Core/NautaAuto.Core.csproj" />
   </ItemGroup>

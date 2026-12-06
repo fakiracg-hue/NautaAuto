@@ -27,6 +27,7 @@
                 <Button x:Name="ConnectButton" Content="Conectar ahora" Height="48" Background="#0B4F9E" Foreground="White" Click="Connect_Click" />
                 <Button Content="Desconectar" Height="36" Margin="0,8" Click="Disconnect_Click" />
                 <CheckBox x:Name="AutoBox" Content="Conectar automáticamente (consume tiempo)" Click="Auto_Click" Margin="0,8" />
+                <CheckBox x:Name="VoiceBox" Content="Avisos de voz y notificación" Click="Voice_Click" IsChecked="True" Margin="0,0,0,8" />
                 <CheckBox x:Name="StartupBox" Content="Iniciar con Windows" Click="Startup_Click" />
                 <TextBlock Text="Usuario Nauta" Margin="0,16,0,4" />
                 <TextBox x:Name="UserBox" Padding="6" />

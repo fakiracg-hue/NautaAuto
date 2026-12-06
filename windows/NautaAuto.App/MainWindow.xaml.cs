@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly Settings _settings = Settings.Load();
     private readonly NautaClient _client;
     private readonly Forms.NotifyIcon _tray;
+    private readonly Announcer _announcer = new();
+    private readonly Voice _voice = new();
     private CancellationTokenSource? _auto;
     private bool _exiting;
 
@@ -31,6 +33,7 @@ public partial class MainWindow : Window
         _client = new NautaClient(CreateHandler) { Session = _settings.Session };
         UserBox.Text = _settings.User;
         AutoBox.IsChecked = _settings.AutoConnect;
+        VoiceBox.IsChecked = _settings.Voice;
         using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
             StartupBox.IsChecked = key?.GetValue("NautaAuto") != null;
 
@@ -55,6 +58,7 @@ public partial class MainWindow : Window
     {
         if (!_exiting && _settings.AutoConnect) { e.Cancel = true; Hide(); return; }
         _auto?.Cancel();
+        _voice.Dispose();
         _tray.Dispose();
         base.OnClosing(e);
     }
@@ -87,6 +91,18 @@ public partial class MainWindow : Window
         Busy.Visibility = status == "Conectando" ? Visibility.Visible : Visibility.Collapsed;
         if (time != null) TimeText.Text = time;
         _tray.Text = "NautaAuto: " + status;
+        var state = status switch
+        {
+            "Conectado" => Conn.Connected,
+            "Conectando" => Conn.Connecting,
+            "Error" => Conn.Error,
+            _ => Conn.Disconnected,
+        };
+        if (_announcer.Next(state) is { } phrase && _settings.Voice)
+        {
+            _tray.ShowBalloonTip(4000, "NautaAuto", phrase, Forms.ToolTipIcon.Info);
+            _voice.Say(phrase);
+        }
         LogList.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {status}: {detail}");
         while (LogList.Items.Count > 100) LogList.Items.RemoveAt(100);
     }
@@ -156,6 +172,12 @@ public partial class MainWindow : Window
         SaveSession();
         if (ok) Show("Desconectado", "#5F6670", "Sesión cerrada", "—");
         else Show("Error", "#BA1A1A", "No se pudo cerrar la sesión; use el portal en el navegador");
+    }
+
+    private void Voice_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.Voice = VoiceBox.IsChecked == true;
+        _settings.Save();
     }
 
     private void Auto_Click(object sender, RoutedEventArgs e) => SetAuto(AutoBox.IsChecked == true);
