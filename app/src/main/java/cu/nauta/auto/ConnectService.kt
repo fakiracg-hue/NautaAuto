@@ -51,7 +51,7 @@ class ConnectService : Service() {
     private suspend fun watch() {
         val app = application as NautaApp
         var failures = 0
-        while (scope.isActive && app.prefs.autoLogin) {
+        while (scope.isActive && app.prefs.autoLogin && app.prefs.activated) {
             val credentials = app.prefs.credentials ?: break
             var connected = false
             try {

@@ -32,6 +32,8 @@ data class UiState(
     val hasCredentials: Boolean = false,
     val autoLogin: Boolean = false,
     val voice: Boolean = true,
+    val activated: Boolean = false,
+    val activationError: Boolean = false,
     val pin: String? = null,
     val candidatePin: String? = null,
     val log: List<String> = emptyList(),
@@ -53,6 +55,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             hasCredentials = prefs.credentials != null,
             autoLogin = prefs.autoLogin,
             voice = prefs.voice,
+            activated = prefs.activated,
             pin = prefs.certPin,
         ),
     )
@@ -70,7 +73,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .build()
         // La variante con Handler requiere API 26; refresh() solo lanza una corrutina
         connectivity.registerNetworkCallback(request, callback)
-        if (prefs.autoLogin) {
+        if (prefs.autoLogin && prefs.activated) {
             NautaService.schedule(app)
             ConnectService.start(app)
         }
@@ -123,6 +126,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         log("Credenciales borradas")
     }
 
+    fun activate(key: String) {
+        if (Activation.isValid(key)) {
+            prefs.activated = true
+            _state.update { it.copy(activated = true, activationError = false) }
+            log("Aplicación activada")
+            if (prefs.autoLogin) {
+                NautaService.schedule(app)
+                ConnectService.start(app)
+            }
+            refresh()
+        } else {
+            _state.update { it.copy(activationError = true) }
+        }
+    }
+
     fun setVoice(enabled: Boolean) {
         prefs.voice = enabled
         _state.update { it.copy(voice = enabled) }
@@ -150,6 +168,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun connect() = run(manual = true)
 
     private fun run(manual: Boolean) {
+        if (!prefs.activated) return // sin activar no se conecta
         // En modo automático el servicio es el único que revisa e inicia sesión
         if (!manual && prefs.autoLogin) {
             ConnectService.start(app)

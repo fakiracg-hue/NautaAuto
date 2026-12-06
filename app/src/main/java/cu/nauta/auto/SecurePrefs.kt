@@ -54,6 +54,11 @@ class SecurePrefs(context: Context) : SessionStore {
         get() = prefs.getBoolean("auto", false)
         set(v) = put { putBoolean("auto", v) }
 
+    /** La app queda activada al introducir la clave correcta. */
+    var activated: Boolean
+        get() = prefs.getBoolean("activated", false)
+        set(v) = put { putBoolean("activated", v) }
+
     /** Avisos de voz y notificación al cambiar la conexión. */
     var voice: Boolean
         get() = prefs.getBoolean("voice", true)

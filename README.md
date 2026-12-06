@@ -51,3 +51,6 @@ errores de clave, saldo o bloqueo, de certificado o de destino no autorizado.
 - Avisos de voz: notificación y frase hablada al perder, reconectar y recuperar la conexión. Usa el motor de voz
   del teléfono (idioma español). Android no indica el género de las voces: se prefiere una voz femenina por su
   nombre y, si no hay, se sube el tono. Para cambiarla: Ajustes del sistema > Salida de texto a voz.
+
+## Activación
+Al abrir la app por primera vez pide una clave de activación. Sin ella no se conecta (ni en segundo plano). Solo se guarda su huella SHA-256; es un freno ligero, no una licencia segura.

@@ -23,7 +23,7 @@ class NautaService(context: Context, params: WorkerParameters) : CoroutineWorker
 
     override suspend fun doWork(): Result {
         val app = applicationContext as NautaApp
-        if (!app.prefs.autoLogin) return Result.success()
+        if (!app.prefs.autoLogin || !app.prefs.activated) return Result.success()
         val credentials = app.prefs.credentials ?: return Result.success()
         if (ConnectService.running) return Result.success() // ya hay un vigilante activo
 
