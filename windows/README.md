@@ -18,3 +18,13 @@ predeterminada: instálela en Configuración > Hora e idioma > Voz. Se puede des
 
 ## Activación
 Al abrir por primera vez pide una clave de activación; sin ella no inicia. Solo se guarda su huella SHA-256: es un freno ligero, no una licencia segura. "Olvidar credenciales" no la desactiva.
+
+## Créditos
+Aplicación desarrollada y distribuida por **JCell Taller de Telefonía Móvil**. Creador: **Adiel Chirolde García**.
+
+## Comportamiento
+- La reconexión automática es **permanente** (sin interruptor) y se inicia con Windows. Cerrar la ventana la deja junto al reloj; "Salir" está en su menú.
+- Se detiene solo si el portal rechaza usuario/contraseña, saldo o cuenta; se reanuda al guardar datos o pulsar "Conectar ahora".
+- "Desconectar" cierra la sesión y pausa la reconexión 10 minutos.
+- El certificado del portal se obtiene y se renueva automáticamente. Compromiso: una red falsa con el mismo nombre podría presentar otro certificado y la app lo aceptaría; úsela en redes de confianza.
+- El tiempo restante avanza cada segundo y se resincroniza con el portal.

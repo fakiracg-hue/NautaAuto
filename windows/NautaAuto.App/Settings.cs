@@ -14,6 +14,7 @@ public class Settings
     public bool AutoConnect { get; set; }
     public bool Voice { get; set; } = true;
     public bool Activated { get; set; }
+    public bool StartupConfigured { get; set; }
     public string? CertPin { get; set; }
     public Session? Session { get; set; }
 
