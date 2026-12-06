@@ -12,7 +12,8 @@ import androidx.compose.ui.unit.dp
 import cu.nauta.auto.R
 
 // Paleta de marca: azul (tecnología) y verde (conexión). Fija, sin color dinámico.
-val BrandBlue = Color(0xFF0B4F9E)
+val BrandBlue = Color(0xFF3B4FDB)
+val BrandPurple = Color(0xFF6A3FE0)
 val BrandTeal = Color(0xFF00695C)
 
 private val Light = lightColorScheme(

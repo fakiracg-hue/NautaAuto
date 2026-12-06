@@ -69,6 +69,11 @@ class StatusAnnouncer(private val context: Context, private val enabled: () -> B
         speak(message)
     }
 
+    /** Aviso informativo sin voz. */
+    fun info(message: String) {
+        if (enabled()) notify(message)
+    }
+
     private fun speak(message: String) {
         val engine = tts ?: TextToSpeech(context.applicationContext) { status ->
             synchronized(this) {

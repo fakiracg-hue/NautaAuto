@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cu.nauta.auto.Indicator
@@ -41,12 +43,9 @@ fun NautaAutoApp(vm: MainViewModel) {
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    state.candidatePin?.let { CertificateDialog(it, vm::answerPin) }
 
     Scaffold(
-        bottomBar = {
-            ConnectBar(state, onConnect = vm::connect, onDisconnect = vm::disconnect)
-        },
+        bottomBar = { ConnectBar(state, onConnect = vm::connect, onDisconnect = vm::disconnect) },
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -57,13 +56,14 @@ fun NautaAutoApp(vm: MainViewModel) {
             item { ConnectionStatusCard(state, Modifier.padding(horizontal = 16.dp)) }
             item {
                 SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Conectar automáticamente", style = MaterialTheme.typography.titleMedium)
-                            Text("La sesión abierta consume tiempo", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Switch(checked = state.autoLogin, onCheckedChange = vm::setAutoLogin)
-                    }
+                    Text(
+                        "Reconexión automática siempre activa",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        "La app vigila la conexión y vuelve a conectar sola. La sesión abierta consume tiempo.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Avisos de voz", style = MaterialTheme.typography.titleMedium)
@@ -78,28 +78,40 @@ fun NautaAutoApp(vm: MainViewModel) {
                 }
             }
             item { EventLog(state.log) }
+            item { AboutCard() }
         }
     }
 }
 
+/** Encabezado con degradado y el logo de JCell sobre una insignia blanca. */
 @Composable
 private fun Header(state: UiState) {
     Box(
         Modifier
             .fillMaxWidth()
             .background(
-                Brush.linearGradient(listOf(BrandBlue, BrandTeal)),
+                Brush.linearGradient(listOf(Color(0xFF2563EB), BrandPurple)),
                 RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp),
             )
             .padding(24.dp),
     ) {
-        Column {
-            Text("NautaAuto", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-            Text(
-                state.savedUser.ifEmpty { "Configure su cuenta Nauta" },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.9f),
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(20.dp), color = Color.White, modifier = Modifier.size(72.dp)) {
+                Image(
+                    painterResource(R.drawable.logo_mark),
+                    contentDescription = "Logo de JCell Taller de Celulares",
+                    modifier = Modifier.padding(6.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Column {
+                Text("NautaAuto", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+                Text(
+                    state.savedUser.ifEmpty { "Configure su cuenta Nauta" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+            }
         }
     }
 }
@@ -138,7 +150,6 @@ private fun ConnectBar(state: UiState, onConnect: () -> Unit, onDisconnect: () -
             enabled = enabled,
             interactionSource = interaction,
             shape = RoundedCornerShape(20.dp),
-            // La sombra se controla con el estado para animarla
             elevation = null,
             modifier = Modifier
                 .fillMaxWidth()
@@ -158,7 +169,7 @@ private fun ConnectBar(state: UiState, onConnect: () -> Unit, onDisconnect: () -
             Spacer(Modifier.width(8.dp))
             Text(if (connecting) "Conectando…" else "Conectar ahora")
         }
-        TextButton(onClick = onDisconnect) { Text("Desconectar") }
+        TextButton(onClick = onDisconnect) { Text("Desconectar (pausa de 10 min)") }
     }
 }
 
@@ -167,7 +178,6 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
     var user by rememberSaveable { mutableStateOf(state.savedUser) }
     // remember (no saveable): la contraseña no se escribe en el estado guardado
     var password by remember { mutableStateOf("") }
-    var keep by rememberSaveable { mutableStateOf(true) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
@@ -182,29 +192,25 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
             password, { password = it },
             label = { Text("Contraseña") },
             supportingText = {
-                if (state.hasCredentials) Text("Ya hay una guardada o en uso; déjela en blanco para conservarla")
+                if (state.hasCredentials) Text("Ya hay una guardada; déjela en blanco para conservarla")
             },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(keep, { keep = it })
-            Text("Guardar credenciales cifradas")
-        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
-                vm.save(user, password, keep)
+                vm.save(user, password)
                 if (password.isNotEmpty() || state.hasCredentials) { password = ""; onSaved() }
             }) { Text("Guardar") }
             TextButton(onClick = { vm.forget(); user = ""; password = "" }) { Text("Borrar") }
         }
         Text(
-            "Certificado fijado: " + (state.pin?.let { it.take(16) + "…" } ?: "se leerá al ver el portal"),
+            "Certificado del portal: " + (state.pin?.let { "obtenido automáticamente (${it.take(16)}…)" }
+                ?: "se obtiene solo al ver el portal"),
             style = MaterialTheme.typography.bodySmall,
         )
-        OutlinedButton(onClick = { vm.fetchPin() }) { Text("Leer certificado del portal") }
     }
 }
 
@@ -217,13 +223,26 @@ private fun EventLog(log: List<String>) {
     }
 }
 
+/** Créditos de la aplicación. */
 @Composable
-private fun CertificateDialog(pin: String, onAnswer: (Boolean) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onAnswer(false) },
-        title = { Text("¿Confiar en este certificado?") },
-        text = { Text("Compare esta huella SHA-256 con la que muestra su navegador en el portal:\n\n$pin") },
-        confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text("Confiar") } },
-        dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text("Cancelar") } },
-    )
+private fun AboutCard() {
+    SectionCard {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painterResource(R.drawable.logo_full),
+                contentDescription = "JCell Taller de Celulares",
+                modifier = Modifier.size(140.dp),
+            )
+            Text(
+                "Aplicación desarrollada y distribuida por JCell Taller de Telefonía Móvil",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                "Creador: Adiel Chirolde García",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
 }

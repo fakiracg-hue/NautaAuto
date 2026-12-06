@@ -1,24 +1,23 @@
 package cu.nauta.auto
 
-import androidx.core.content.ContextCompat
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 enum class Indicator(val label: String) {
     DISCONNECTED("Desconectado"), CONNECTING("Conectando"), CONNECTED("Conectado"), ERROR("Error")
@@ -30,30 +29,28 @@ data class UiState(
     val timeLeft: String = "—",
     val savedUser: String = "",
     val hasCredentials: Boolean = false,
-    val autoLogin: Boolean = false,
     val voice: Boolean = true,
     val activated: Boolean = false,
     val activationError: Boolean = false,
     val pin: String? = null,
-    val candidatePin: String? = null,
     val log: List<String> = emptyList(),
 )
 
+/** La reconexión automática es permanente: el servicio en primer plano hace todo el trabajo. */
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as NautaApp
     private val prefs = app.prefs
     private val repository = app.repository
     private val connectivity = ContextCompat.getSystemService(app, ConnectivityManager::class.java)!!
 
-    // Credenciales no guardadas: viven solo mientras la app esté abierta
-    private var sessionCredentials: Credentials? = prefs.credentials
-    private var job: Job? = null
+    // Contador local del tiempo restante: se resincroniza con el portal, pero avanza cada segundo
+    private var baseSeconds: Long? = null
+    private var baseAt = 0L
 
     private val _state = MutableStateFlow(
         UiState(
             savedUser = prefs.credentials?.username.orEmpty(),
             hasCredentials = prefs.credentials != null,
-            autoLogin = prefs.autoLogin,
             voice = prefs.voice,
             activated = prefs.activated,
             pin = prefs.certPin,
@@ -62,8 +59,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val state = _state.asStateFlow()
 
     private val callback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { viewModelScope.launch { refresh() } }
-        override fun onLost(network: Network) { viewModelScope.launch { refresh() } }
+        // Al cambiar la red se despierta al servicio para reintentar de inmediato
+        override fun onAvailable(network: Network) = wakeService()
+        override fun onLost(network: Network) = wakeService()
     }
 
     init {
@@ -71,25 +69,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
             .build()
-        // La variante con Handler requiere API 26; refresh() solo lanza una corrutina
         connectivity.registerNetworkCallback(request, callback)
-        if (prefs.autoLogin && prefs.activated) {
-            NautaService.schedule(app)
-            ConnectService.start(app)
-        }
+        ensureService()
         // Refleja en pantalla lo que hace el servicio
         viewModelScope.launch {
             ConnectService.events.collect { event ->
                 if (event == null) return@collect
                 set(event.indicator, event.detail)
-                event.timeLeft?.let { updateTime(it) }
-                _state.update { it.copy(autoLogin = prefs.autoLogin) }
+                event.timeLeft?.let { syncTime(it, force = event.detail.startsWith("Sesión iniciada")) }
             }
         }
-        refresh()
+        // Reloj: la cuenta atrás avanza sola, no se queda fija entre consultas
+        viewModelScope.launch {
+            while (true) {
+                delay(1000)
+                renderTime()
+            }
+        }
     }
 
     override fun onCleared() = connectivity.unregisterNetworkCallback(callback)
+
+    private fun ensureService() {
+        if (prefs.activated && prefs.credentials != null) {
+            NautaService.schedule(app)
+            ConnectService.start(app)
+        }
+    }
+
+    private fun wakeService() {
+        if (prefs.activated && prefs.credentials != null) {
+            ConnectService.start(app)
+            ConnectService.kick()
+        }
+    }
 
     private fun log(message: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
@@ -97,31 +110,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun set(indicator: Indicator, detail: String) {
+        val current = _state.value
         _state.update { it.copy(indicator = indicator, detail = detail, pin = prefs.certPin) }
+        renderTime()
+        if (current.indicator == indicator && current.detail == detail) return // sin repetir en el registro
         app.announcer.update(indicator)
         log("${indicator.label}: $detail")
     }
 
-    fun save(username: String, password: String, remember: Boolean) {
+    // ---- tiempo restante ----
+
+    private fun currentSeconds(): Long? =
+        baseSeconds?.let { (it - (SystemClock.elapsedRealtime() - baseAt) / 1000).coerceAtLeast(0) }
+
+    private fun syncTime(text: String, force: Boolean) {
+        val fromPortal = TimeFormat.parse(text) ?: return
+        val local = currentSeconds()
+        // Solo se corrige si hay una diferencia apreciable, para que no salte de un lado a otro
+        if (force || local == null || abs(local - fromPortal) > 90) {
+            baseSeconds = fromPortal
+            baseAt = SystemClock.elapsedRealtime()
+        }
+        renderTime()
+    }
+
+    private fun renderTime() {
+        val connected = _state.value.indicator == Indicator.CONNECTED
+        val text = if (connected) currentSeconds()?.let(TimeFormat::format) ?: "—" else "—"
+        _state.update { if (it.timeLeft == text) it else it.copy(timeLeft = text) }
+    }
+
+    // ---- acciones ----
+
+    fun save(username: String, password: String) {
         val user = username.trim().lowercase()
         // Contraseña en blanco = conservar la guardada del mismo usuario
-        val secret = password.ifEmpty { sessionCredentials?.takeIf { it.username == user }?.password.orEmpty() }
+        val secret = password.ifEmpty { prefs.credentials?.takeIf { it.username == user }?.password.orEmpty() }
         if (!Regex("""[^@\s]+@nauta\.(com|co)\.cu""").matches(user) || secret.isEmpty()) {
             log("Revise el usuario (usuario@nauta.com.cu o @nauta.co.cu) y la contraseña")
             return
         }
-        val credentials = Credentials(user, secret)
-        sessionCredentials = credentials
-        prefs.credentials = if (remember) credentials else null
-        if (!remember) setAutoLogin(false)
+        prefs.credentials = Credentials(user, secret)
         _state.update { it.copy(savedUser = user, hasCredentials = true) }
-        log(if (remember) "Credenciales guardadas cifradas" else "Credenciales solo en memoria")
+        log("Credenciales guardadas cifradas")
+        ensureService()
+        ConnectService.kick() // reintenta ya, también si estaba detenido por datos erróneos
     }
 
     fun forget() {
-        sessionCredentials = null
         prefs.credentials = null
-        setAutoLogin(false)
+        NautaService.cancel(app)
+        ConnectService.stop(app)
+        baseSeconds = null
         _state.update { it.copy(savedUser = "", hasCredentials = false) }
         log("Credenciales borradas")
     }
@@ -131,11 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             prefs.activated = true
             _state.update { it.copy(activated = true, activationError = false) }
             log("Aplicación activada")
-            if (prefs.autoLogin) {
-                NautaService.schedule(app)
-                ConnectService.start(app)
-            }
-            refresh()
+            ensureService()
         } else {
             _state.update { it.copy(activationError = true) }
         }
@@ -146,97 +182,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _state.update { it.copy(voice = enabled) }
     }
 
-    fun setAutoLogin(enabled: Boolean) {
-        if (enabled && prefs.credentials == null) {
-            log("Para el login automático hay que guardar las credenciales")
-            return
-        }
-        prefs.autoLogin = enabled
-        if (enabled) {
-            NautaService.schedule(app)
-            ConnectService.start(app)
-        } else {
-            NautaService.cancel(app)
-            ConnectService.stop(app)
-        }
-        _state.update { it.copy(autoLogin = enabled) }
+    /** Reintento inmediato. */
+    fun connect() {
+        if (!prefs.activated) return
+        ensureService()
+        ConnectService.kick()
+        log("Reintento inmediato")
     }
 
-    /** Comprueba el estado y, si procede, inicia sesión. */
-    fun refresh() = run(manual = false)
-
-    fun connect() = run(manual = true)
-
-    private fun run(manual: Boolean) {
-        if (!prefs.activated) return // sin activar no se conecta
-        // En modo automático el servicio es el único que revisa e inicia sesión
-        if (!manual && prefs.autoLogin) {
-            ConnectService.start(app)
-            return
-        }
-        if (job?.isActive == true) return
-        job = viewModelScope.launch {
-            // Pequeña espera para que la red recién conectada tenga IP y DNS
-            if (!manual) delay(1500)
-            when (val status = repository.checkStatus()) {
-                ConnectionStatus.Online -> {
-                    set(Indicator.CONNECTED, "Hay Internet")
-                    updateTime(repository.remainingTime())
-                }
-                ConnectionStatus.NoNetwork -> set(Indicator.DISCONNECTED, "Sin red")
-                is ConnectionStatus.PortalUnreachable -> set(Indicator.ERROR, status.reason)
-                ConnectionStatus.NeedsLogin -> {
-                    val credentials = sessionCredentials
-                    if (credentials == null || !(manual || prefs.autoLogin)) {
-                        set(Indicator.DISCONNECTED, "El portal requiere iniciar sesión")
-                    } else {
-                        login(credentials)
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun login(credentials: Credentials) {
-        set(Indicator.CONNECTING, "Iniciando sesión…")
-        when (val result = repository.login(credentials)) {
-            is LoginResult.Success -> {
-                set(Indicator.CONNECTED, "Sesión iniciada")
-                updateTime(result.timeLeft)
-            }
-            is LoginResult.Failure -> {
-                if (!result.retryable && prefs.autoLogin) setAutoLogin(false)
-                set(Indicator.ERROR, result.message)
-            }
-        }
-    }
-
-    private fun updateTime(time: String?) = _state.update { it.copy(timeLeft = time ?: "—") }
-
+    /** Cierra la sesión y pausa la reconexión automática unos minutos. */
     fun disconnect() {
-        job?.cancel()
-        job = viewModelScope.launch {
-            setAutoLogin(false) // si no, volvería a conectarse y a gastar tiempo
+        ConnectService.pause(PAUSE_MILLIS)
+        viewModelScope.launch {
             if (repository.logout()) {
-                updateTime(null)
-                set(Indicator.DISCONNECTED, "Sesión cerrada")
+                baseSeconds = null
+                set(Indicator.DISCONNECTED, "Sesión cerrada; reconexión automática en pausa 10 min")
             } else {
                 set(Indicator.ERROR, "No se pudo cerrar la sesión; use el portal en el navegador")
             }
         }
     }
 
-    fun fetchPin() = viewModelScope.launch {
-        val pin = withContext(Dispatchers.IO) { readPortalFingerprint(app) }
-        if (pin == null) log("No se pudo leer el certificado del portal")
-        _state.update { it.copy(candidatePin = pin) }
-    }
-
-    fun answerPin(accept: Boolean) {
-        if (accept) {
-            prefs.certPin = _state.value.candidatePin
-            log("Certificado del portal fijado")
-        }
-        _state.update { it.copy(candidatePin = null, pin = prefs.certPin) }
+    private companion object {
+        const val PAUSE_MILLIS = 10 * 60 * 1000L
     }
 }

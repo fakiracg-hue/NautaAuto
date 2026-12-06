@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -19,6 +20,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,8 +54,20 @@ class ConnectService : Service() {
     private suspend fun watch() {
         val app = application as NautaApp
         var failures = 0
-        while (scope.isActive && app.prefs.autoLogin && app.prefs.activated) {
-            val credentials = app.prefs.credentials ?: break
+        while (scope.isActive && app.prefs.activated) {
+            val credentials = app.prefs.credentials ?: break // se reinicia al guardar credenciales
+            val paused = pausedUntil - SystemClock.elapsedRealtime()
+            if (paused > 0) {
+                val stopped = pausedUntil == Long.MAX_VALUE
+                publish(
+                    ServiceEvent(
+                        Indicator.DISCONNECTED,
+                        if (stopped) "Detenido: revise usuario y contraseña y pulse Conectar ahora" else "Reconexión en pausa",
+                    ),
+                )
+                sleep(minOf(paused, 30_000L))
+                continue
+            }
             var connected = false
             try {
                 when (val status = app.repository.checkStatus()) {
@@ -71,13 +86,8 @@ class ConnectService : Service() {
                             }
                             is LoginResult.Failure -> {
                                 publish(ServiceEvent(Indicator.ERROR, result.message))
-                                if (!result.retryable) {
-                                    // Insistir (clave errónea, sin saldo) puede bloquear la cuenta
-                                    app.prefs.autoLogin = false
-                                    publish(ServiceEvent(Indicator.ERROR, "Automático desactivado: ${result.message}"))
-                                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-                                    break
-                                }
+                                // Insistir con datos erróneos (clave, saldo, bloqueo) puede bloquear la cuenta
+                                if (!result.retryable) pausedUntil = Long.MAX_VALUE
                             }
                         }
                     }
@@ -88,9 +98,14 @@ class ConnectService : Service() {
                 publish(ServiceEvent(Indicator.ERROR, "Fallo inesperado: ${e.javaClass.simpleName}"))
             }
             failures = if (connected) 0 else failures + 1
-            delay(retryDelayMillis(failures))
+            sleep(retryDelayMillis(failures))
         }
         stopSelf()
+    }
+
+    /** Espera, pero se despierta antes si cambia la red o el usuario pide reintentar. */
+    private suspend fun sleep(millis: Long) {
+        withTimeoutOrNull(millis) { wake.receive() }
     }
 
     private fun publish(event: ServiceEvent) {
@@ -127,6 +142,22 @@ class ConnectService : Service() {
         @Volatile
         var running = false
             private set
+
+        /** Marca de tiempo (elapsedRealtime) hasta la que no se reconecta. */
+        @Volatile
+        var pausedUntil = 0L
+
+        private val wake = Channel<Unit>(Channel.CONFLATED)
+
+        /** Reintento inmediato; también anula cualquier pausa. */
+        fun kick() {
+            pausedUntil = 0L
+            wake.trySend(Unit)
+        }
+
+        fun pause(millis: Long) {
+            pausedUntil = SystemClock.elapsedRealtime() + millis
+        }
 
         fun start(context: Context) {
             // Android puede negar el arranque desde segundo plano; se reintenta al abrir la app

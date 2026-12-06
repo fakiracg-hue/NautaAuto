@@ -59,7 +59,7 @@ sealed interface ConnectionStatus {
 sealed interface LoginResult {
     data class Success(val timeLeft: String?) : LoginResult
     /** [retryable] = false cuando repetir no sirve (clave errónea, sin saldo, HTML cambiado). */
-    data class Failure(val message: String, val retryable: Boolean) : LoginResult
+    data class Failure(val message: String, val retryable: Boolean, val certProblem: Boolean = false) : LoginResult
 }
 
 /** Único destino autorizado para enviar credenciales. */
@@ -85,6 +85,8 @@ class NautaRepository(
     private val probeUrl: HttpUrl = "http://connectivitycheck.gstatic.com/generate_204".toHttpUrl(),
     private val policy: PortalPolicy = PortalPolicy(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Se llama si falla el TLS; devuelve true si se renovó la huella y conviene reintentar. */
+    private val onCertProblem: () -> Boolean = { false },
 ) {
     private val PERMANENT = Regex("incorrect|saldo|no existe|bloquead", RegexOption.IGNORE_CASE)
     private val mutex = Mutex() // evita dos logins simultáneos (UI + WorkManager)
@@ -96,7 +98,7 @@ class NautaRepository(
         .followSslRedirects(false)
         .build()
 
-    suspend fun checkStatus(): ConnectionStatus = withContext(io) {
+    suspend fun checkStatus(retryCert: Boolean = true): ConnectionStatus = withContext(io) {
         val client = clientProvider() ?: return@withContext ConnectionStatus.NoNetwork
         val code = try {
             client.newBuilder().followRedirects(false).build()
@@ -114,13 +116,20 @@ class NautaRepository(
             clearSession()
             ConnectionStatus.NeedsLogin
         } catch (e: IOException) {
-            ConnectionStatus.PortalUnreachable(describe(e))
+            if (e is SSLException && retryCert && onCertProblem()) checkStatus(retryCert = false)
+            else ConnectionStatus.PortalUnreachable(describe(e))
         }
     }
 
     suspend fun login(credentials: Credentials): LoginResult = mutex.withLock {
         withContext(io) {
-            try {
+            val first = loginOnce(credentials)
+            if (first is LoginResult.Failure && first.certProblem && onCertProblem()) loginOnce(credentials) else first
+        }
+    }
+
+    private fun loginOnce(credentials: Credentials): LoginResult {
+            return try {
                 try {
                     doLogin(credentials)
                 } catch (e: SessionExpired) {
@@ -130,11 +139,11 @@ class NautaRepository(
             } catch (e: PortalError) {
                 LoginResult.Failure(e.message!!, retryable = false)
             } catch (e: SSLException) {
-                LoginResult.Failure(describe(e), retryable = false)
+                // El certificado se renueva solo: no es un error definitivo
+                LoginResult.Failure(describe(e), retryable = true, certProblem = true)
             } catch (e: IOException) {
                 LoginResult.Failure(describe(e), retryable = true)
             }
-        }
     }
 
     private fun doLogin(credentials: Credentials): LoginResult {
@@ -253,6 +262,6 @@ class NautaRepository(
 
     private fun describe(e: IOException): String =
         if (e is PortalError) e.message!!
-        else if (e is SSLException) "Certificado del portal no confiable; revise la huella en Ajustes"
+        else if (e is SSLException) "Certificado del portal distinto; renovando automáticamente"
         else "El portal no responde: ${e.javaClass.simpleName}"
 }
