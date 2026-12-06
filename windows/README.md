@@ -15,3 +15,6 @@ Compilar: `dotnet publish NautaAuto.App -c Release -r win-x64 --self-contained -
 Al perder, reconectar y recuperar la conexión se muestra una notificación y se dice la frase con una voz
 femenina en español del sistema (por ejemplo Sabina o Helena). Si no hay voz en español instalada, usa la
 predeterminada: instálela en Configuración > Hora e idioma > Voz. Se puede desactivar en la ventana.
+
+## Activación
+Al abrir por primera vez pide una clave de activación; sin ella no inicia. Solo se guarda su huella SHA-256: es un freno ligero, no una licencia segura. "Olvidar credenciales" no la desactiva.
