@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "cu.nauta.auto"
-        minSdk = 28 // Android 9
+        minSdk = 21
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
@@ -20,6 +20,12 @@ android {
             val key = file(System.getProperty("user.home") + "/.android/debug.keystore")
             if (key.exists()) storeFile = key
         }
+    }
+    // Dos variantes: Android 5 o superior, y Android 9 o superior
+    flavorDimensions += "api"
+    productFlavors {
+        create("android5") { dimension = "api"; minSdk = 21; versionNameSuffix = "-android5" }
+        create("android9") { dimension = "api"; minSdk = 28; versionNameSuffix = "-android9" }
     }
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.8" } // compatible con Kotlin 1.9.22

@@ -22,19 +22,19 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           echo "::notice title=Clave::$(keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i SHA-256)"
-      - name: Tests y APK
-        run: bash gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Tests, lint y APK de las dos variantes
+        run: bash gradlew testAndroid9DebugUnitTest lintAndroid5Debug lintAndroid9Debug assembleDebug --stacktrace
       - name: Verificar APK
         run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --verbose "$APK" > firma.txt
-          echo "::notice title=Firmante::$("$BT/apksigner" verify --print-certs "$APK" | grep 'SHA-256')"
-          "$BT/aapt" dump badging "$APK" > info.txt
-          echo "::notice title=Firma::$(grep -E '^Verif' firma.txt | tr '\n' ' ')"
-          echo "::notice title=APK::$(grep -E '^(package|sdkVersion|targetSdkVersion|native-code|testOnly)' info.txt | tr '\n' ' ')"
-          echo "::notice title=Librerias::$(unzip -Z1 "$APK" | grep '^lib/' | tr '\n' ' ')"
+          for APK in app/build/outputs/apk/*/debug/*.apk; do
+            echo "::notice title=$APK::$("$BT/apksigner" verify "$APK" && echo firma-ok) $("$BT/aapt" dump badging "$APK" | grep -E '^(sdkVersion|native-code)' | tr '\n' ' ') $(unzip -Z1 "$APK" | grep -c '^lib/') libs $("$BT/apksigner" verify --print-certs "$APK" | grep -m1 'SHA-256')"
+          done
       - uses: actions/upload-artifact@v4
         with:
-          name: NautaAuto-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: NautaAuto-android5-debug
+          path: app/build/outputs/apk/android5/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NautaAuto-android9-debug
+          path: app/build/outputs/apk/android9/debug/*.apk

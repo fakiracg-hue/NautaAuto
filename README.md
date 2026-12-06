@@ -44,3 +44,10 @@ No está afiliada a ETECSA. La sesión abierta **consume saldo/tiempo**.
 Con "Conectar automáticamente" activado, un servicio en primer plano reintenta sin límite
 (5, 10, 20, 40 y luego cada 60 s) y revisa cada 30 s cuando hay conexión. Se detiene ante
 errores de clave, saldo o bloqueo, de certificado o de destino no autorizado.
+
+## Variantes y avisos
+- `android5`: Android 5.0 (API 21) o superior. `android9`: Android 9 (API 28) o superior.
+- En Android 5 y 6 la librería de cifrado no usa Android Keystore: las credenciales quedan cifradas con menos protección.
+- Avisos de voz: notificación y frase hablada al perder, reconectar y recuperar la conexión. Usa el motor de voz
+  del teléfono (idioma español). Android no indica el género de las voces: se prefiere una voz femenina por su
+  nombre y, si no hay, se sube el tono. Para cambiarla: Ajustes del sistema > Salida de texto a voz.
