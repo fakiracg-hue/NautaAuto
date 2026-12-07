@@ -56,6 +56,12 @@ class ConnectService : Service() {
         var failures = 0
         while (scope.isActive && app.prefs.activated) {
             val credentials = app.prefs.credentials ?: break // se reinicia al guardar credenciales
+            if (app.prefs.manualOff) {
+                // Desconexión permanente: solo se vuelve a conectar al pulsar "Conectar ahora"
+                publish(ServiceEvent(Indicator.DISCONNECTED, "Desconectado. Pulse «Conectar ahora» para volver a conectar"))
+                sleep(60_000L)
+                continue
+            }
             val paused = pausedUntil - SystemClock.elapsedRealtime()
             if (paused > 0) {
                 val stopped = pausedUntil == Long.MAX_VALUE

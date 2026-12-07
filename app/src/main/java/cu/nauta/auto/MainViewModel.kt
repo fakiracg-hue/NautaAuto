@@ -188,25 +188,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Reintento inmediato. */
     fun connect() {
         if (!prefs.activated) return
+        prefs.manualOff = false // vuelve a funcionar la reconexión automática
         ensureService()
         ConnectService.kick()
         log("Reintento inmediato")
     }
 
-    /** Cierra la sesión y pausa la reconexión automática unos minutos. */
+    /** Cierra la sesión y deja la reconexión automática apagada hasta pulsar "Conectar ahora". */
     fun disconnect() {
-        ConnectService.pause(PAUSE_MILLIS)
+        prefs.manualOff = true
+        ConnectService.kick() // despierta al vigilante para que deje de reconectar
         viewModelScope.launch {
             if (repository.logout()) {
                 baseSeconds = null
-                set(Indicator.DISCONNECTED, "Sesión cerrada; reconexión automática en pausa 10 min")
+                set(Indicator.DISCONNECTED, "Sesión cerrada. Pulse «Conectar ahora» para volver a conectar")
             } else {
                 set(Indicator.ERROR, "No se pudo cerrar la sesión; use el portal en el navegador")
             }
         }
     }
 
-    private companion object {
-        const val PAUSE_MILLIS = 10 * 60 * 1000L
-    }
 }

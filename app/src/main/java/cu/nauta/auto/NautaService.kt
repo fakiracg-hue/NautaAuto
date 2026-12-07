@@ -25,6 +25,7 @@ class NautaService(context: Context, params: WorkerParameters) : CoroutineWorker
         val app = applicationContext as NautaApp
         if (!app.prefs.activated) return Result.success()
         val credentials = app.prefs.credentials ?: return Result.success()
+        if (app.prefs.manualOff) return Result.success() // desconectado a propósito
         if (ConnectService.running) return Result.success() // ya hay un vigilante activo
 
         return when (app.repository.checkStatus()) {

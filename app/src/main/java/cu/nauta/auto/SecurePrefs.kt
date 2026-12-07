@@ -54,6 +54,11 @@ class SecurePrefs(context: Context) : SessionStore {
         get() = prefs.getBoolean("auto", false)
         set(v) = put { putBoolean("auto", v) }
 
+    /** El usuario pulsó Desconectar: no se reconecta hasta que pulse Conectar ahora (persiste al reiniciar). */
+    var manualOff: Boolean
+        get() = prefs.getBoolean("manual_off", false)
+        set(v) = put { putBoolean("manual_off", v) }
+
     /** La app queda activada al introducir la clave correcta. */
     var activated: Boolean
         get() = prefs.getBoolean("activated", false)

@@ -120,7 +120,7 @@ private fun ConnectBar(state: UiState, onConnect: () -> Unit, onDisconnect: () -
             iconRes = R.drawable.ic_bolt,
         )
         TextButton(onClick = onDisconnect, colors = ButtonDefaults.textButtonColors(contentColor = JCyan)) {
-            Text("Desconectar (pausa de 10 min)")
+            Text("Desconectar")
         }
     }
 }
