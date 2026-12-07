@@ -1,9 +1,14 @@
 package cu.nauta.auto.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -11,33 +16,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cu.nauta.auto.R
 
-// Paleta de marca: azul (tecnología) y verde (conexión). Fija, sin color dinámico.
-val BrandBlue = Color(0xFF3B4FDB)
-val BrandPurple = Color(0xFF6A3FE0)
-val BrandTeal = Color(0xFF00695C)
+// Paleta JCell (la misma que JCell APN): azul, morado y cian sobre fondo azul noche.
+val BgDeep = Color(0xFF070B1F)
+val SurfaceDeep = Color(0xFF111833)
+val JBlue = Color(0xFF3D8BFF)
+val JPurple = Color(0xFF7C4DFF)
+val JCyan = Color(0xFF22E5FF)
+val TextMain = Color(0xFFEAF0FF)
+val TextDim = Color(0xFF93A0C8)
+val StateOk = Color(0xFF3DDC97)
+val StateWarn = Color(0xFFFFB74D)
+val StateErr = Color(0xFFFF5370)
 
-private val Light = lightColorScheme(
-    primary = BrandBlue, onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6E3FF), onPrimaryContainer = Color(0xFF001B3E),
-    secondary = BrandTeal, onSecondary = Color.White,
-    secondaryContainer = Color(0xFFB2F1E3), onSecondaryContainer = Color(0xFF00201A),
-    tertiary = Color(0xFF8A5100), // estado "conectando"
-    background = Color(0xFFF5F8FC), onBackground = Color(0xFF191C20),
-    surface = Color.White, onSurface = Color(0xFF191C20),
-    surfaceVariant = Color(0xFFE6EBF3), onSurfaceVariant = Color(0xFF43474E),
-    outline = Color(0xFF5F6670), error = Color(0xFFBA1A1A),
-)
+val BrandBlue = JBlue
+val BrandPurple = JPurple
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFFA9C7FF), onPrimary = Color(0xFF003063),
-    primaryContainer = Color(0xFF00468C), onPrimaryContainer = Color(0xFFD6E3FF),
-    secondary = Color(0xFF6FDBC4), onSecondary = Color(0xFF00382E),
-    secondaryContainer = Color(0xFF005144), onSecondaryContainer = Color(0xFF8CF8DF),
-    tertiary = Color(0xFFFFB86B),
-    background = Color(0xFF0E1218), onBackground = Color(0xFFE2E2E9),
-    surface = Color(0xFF171C24), onSurface = Color(0xFFE2E2E9),
-    surfaceVariant = Color(0xFF262D38), onSurfaceVariant = Color(0xFFC4C6CF),
-    outline = Color(0xFF9AA0AA), error = Color(0xFFFFB4AB),
+private val JColors = darkColorScheme(
+    primary = JCyan, onPrimary = BgDeep,
+    primaryContainer = Color(0xFF1B2A5C), onPrimaryContainer = TextMain,
+    secondary = StateOk, onSecondary = BgDeep,
+    secondaryContainer = Color(0xFF123B34), onSecondaryContainer = TextMain,
+    tertiary = StateWarn,
+    background = BgDeep, onBackground = TextMain,
+    surface = SurfaceDeep, onSurface = TextMain,
+    surfaceVariant = Color(0xFF1A2347), onSurfaceVariant = TextDim,
+    outline = TextDim, error = StateErr,
 )
 
 private val Poppins = FontFamily(
@@ -60,12 +63,18 @@ private val Type = Typography().run {
     )
 }
 
+/** Tema siempre oscuro, con el degradado azul noche de fondo. */
 @Composable
 fun NautaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        colorScheme = JColors,
         typography = Type,
         shapes = Shapes(medium = RoundedCornerShape(20.dp), large = RoundedCornerShape(28.dp)),
-        content = content,
-    )
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(Color(0xFF070B1F), Color(0xFF0E1440), Color(0xFF1B1052))),
+            ),
+        ) { CompositionLocalProvider(LocalContentColor provides TextMain) { content() } }
+    }
 }
