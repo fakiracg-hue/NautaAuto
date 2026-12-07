@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using NautaAuto.Core;
@@ -42,6 +43,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Loaded += (_, _) => Fx.StaggerIn(Root);
         _client = new NautaClient(CreateHandler) { Session = _settings.Session };
         UserBox.Text = _settings.User;
         VoiceBox.IsChecked = _settings.Voice;
@@ -150,7 +152,23 @@ public partial class MainWindow : Window
     {
         _connected = status == "Conectado";
         StatusText.Text = "● " + status;
-        StatusText.Foreground = (SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
+        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
+        StatusText.Foreground = brush;
+        StatusText.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(350)));
+        RingArc.Stroke = brush;
+        if (status == "Conectando")
+        {
+            // arco de 270° que gira mientras conecta (130 px de diámetro útil / 10 px de grosor)
+            RingArc.StrokeDashArray = new DoubleCollection { 30.6, 10.2 };
+            RingSpin.BeginAnimation(RotateTransform.AngleProperty,
+                new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.3)) { RepeatBehavior = RepeatBehavior.Forever });
+        }
+        else
+        {
+            RingSpin.BeginAnimation(RotateTransform.AngleProperty, null);
+            RingSpin.Angle = 0;
+            RingArc.StrokeDashArray = new DoubleCollection();
+        }
         DetailText.Text = detail;
         Busy.Visibility = status == "Conectando" ? Visibility.Visible : Visibility.Collapsed;
         if (time != null) SyncTime(time, force: detail.StartsWith("Sesión iniciada"));
@@ -185,17 +203,17 @@ public partial class MainWindow : Window
         switch (await _client.CheckAsync())
         {
             case Status.Online:
-                SetStatus("Conectado", "#00695C", "Hay Internet", await _client.TimeLeftAsync());
+                SetStatus("Conectado", "#3DDC97", "Hay Internet", await _client.TimeLeftAsync());
                 return (true, true);
             case Status.Unreachable:
-                SetStatus("Error", "#BA1A1A", "Sin red o el portal no responde");
+                SetStatus("Error", "#FF5370", "Sin red o el portal no responde");
                 return (false, true);
         }
-        SetStatus("Conectando", "#8A5100", "Iniciando sesión…");
+        SetStatus("Conectando", "#22E5FF", "Iniciando sesión…");
         var result = await _client.LoginAsync(_settings.User, _settings.Password);
         SaveSession();
-        if (result.Ok) SetStatus("Conectado", "#00695C", result.Message, result.TimeLeft);
-        else SetStatus("Error", "#BA1A1A", result.Message);
+        if (result.Ok) SetStatus("Conectado", "#3DDC97", result.Message, result.TimeLeft);
+        else SetStatus("Error", "#FF5370", result.Message);
         return (result.Ok, result.Retryable);
     }
 
@@ -219,20 +237,20 @@ public partial class MainWindow : Window
             {
                 if (_settings.Password == "")
                 {
-                    SetStatus("Desconectado", "#5F6670", "Guarde sus credenciales");
+                    SetStatus("Desconectado", "#FFB74D", "Guarde sus credenciales");
                     await Sleep(TimeSpan.FromSeconds(30));
                     continue;
                 }
                 if (_blocked)
                 {
-                    SetStatus("Desconectado", "#5F6670", "Detenido: revise usuario y contraseña y pulse Conectar ahora");
+                    SetStatus("Desconectado", "#FFB74D", "Detenido: revise usuario y contraseña y pulse Conectar ahora");
                     await Sleep(TimeSpan.FromSeconds(30));
                     continue;
                 }
                 var paused = _pausedUntil - DateTime.UtcNow;
                 if (paused > TimeSpan.Zero)
                 {
-                    SetStatus("Desconectado", "#5F6670", "Reconexión en pausa");
+                    SetStatus("Desconectado", "#FFB74D", "Reconexión en pausa");
                     await Sleep(paused < TimeSpan.FromSeconds(30) ? paused : TimeSpan.FromSeconds(30));
                     continue;
                 }
@@ -245,7 +263,7 @@ public partial class MainWindow : Window
             catch (OperationCanceledException) { break; }
             catch (Exception e)
             {
-                SetStatus("Error", "#BA1A1A", "Fallo inesperado: " + e.GetType().Name);
+                SetStatus("Error", "#FF5370", "Fallo inesperado: " + e.GetType().Name);
                 failures++;
                 try { await Sleep(Portal.RetryDelay(failures)); } catch (OperationCanceledException) { break; }
             }
@@ -262,8 +280,8 @@ public partial class MainWindow : Window
         var ok = await _client.LogoutAsync();
         SaveSession();
         _baseSeconds = null;
-        if (ok) SetStatus("Desconectado", "#5F6670", "Sesión cerrada; reconexión automática en pausa 10 min");
-        else SetStatus("Error", "#BA1A1A", "No se pudo cerrar la sesión; use el portal en el navegador");
+        if (ok) SetStatus("Desconectado", "#FFB74D", "Sesión cerrada; reconexión automática en pausa 10 min");
+        else SetStatus("Error", "#FF5370", "No se pudo cerrar la sesión; use el portal en el navegador");
     }
 
     private static void SetStartup(bool on)
@@ -287,14 +305,14 @@ public partial class MainWindow : Window
         var password = PasswordBox.Password != "" ? PasswordBox.Password : user == _settings.User ? _settings.Password : "";
         if (!Regex.IsMatch(user, @"^[^@\s]+@nauta\.(com|co)\.cu$") || password == "")
         {
-            SetStatus("Error", "#BA1A1A", "Revise el usuario y la contraseña");
+            SetStatus("Error", "#FF5370", "Revise el usuario y la contraseña");
             return;
         }
         _settings.User = user;
         _settings.Password = password;
         _settings.Save();
         PasswordBox.Clear();
-        SetStatus("Desconectado", "#5F6670", "Credenciales guardadas cifradas");
+        SetStatus("Desconectado", "#FFB74D", "Credenciales guardadas cifradas");
         Kick(true); // reintenta ya, también si estaba detenido por datos erróneos
     }
 
@@ -305,6 +323,6 @@ public partial class MainWindow : Window
         UserBox.Clear();
         PasswordBox.Clear();
         _baseSeconds = null;
-        SetStatus("Desconectado", "#5F6670", "Credenciales borradas");
+        SetStatus("Desconectado", "#FFB74D", "Credenciales borradas");
     }
 }

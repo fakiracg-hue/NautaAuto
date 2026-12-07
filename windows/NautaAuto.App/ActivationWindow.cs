@@ -11,26 +11,56 @@ public class ActivationWindow : Window
     public ActivationWindow()
     {
         Title = "Activar NautaAuto";
-        Width = 360;
+        Width = 380;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Background = (Brush)FindResource("WindowBg");
+        Foreground = (Brush)FindResource("TextMain");
+        FontFamily = new FontFamily("Segoe UI");
 
-        var box = new TextBox { Margin = new Thickness(0, 12, 0, 8), Padding = new Thickness(6), MaxLength = 32 };
-        var error = new TextBlock { Text = "Clave incorrecta", Foreground = Brushes.Firebrick, Visibility = Visibility.Collapsed };
-        var ok = new Button { Content = "Activar", Height = 36, Margin = new Thickness(0, 8, 0, 0), IsDefault = true };
-        ok.Click += (_, _) =>
+        var logo = new System.Windows.Controls.Image
         {
-            if (Activation.IsValid(box.Text)) DialogResult = true;
-            else error.Visibility = Visibility.Visible;
+            Source = new System.Windows.Media.Imaging.BitmapImage(new System.Uri("pack://application:,,,/Assets/logo_mark.png")),
+            Width = 120, Height = 120,
+        };
+        var title = new TextBlock { Text = "NautaAuto", FontSize = 28, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center };
+        var sub = new TextBlock
+        {
+            Text = "ACTIVACIÓN", Foreground = (Brush)FindResource("Cyan"),
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 16),
+        };
+        var info = new TextBlock
+        {
+            Text = "Introduzca la clave de activación que le entregó JCell.", TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center, Foreground = (Brush)FindResource("TextDim"),
+        };
+        var box = new TextBox { Margin = new Thickness(0, 12, 0, 6), Padding = new Thickness(10), MaxLength = 32, FontSize = 16 };
+        var error = new TextBlock { Text = "Clave incorrecta", Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x53, 0x70)), Visibility = Visibility.Hidden };
+        var ok = new Button { Content = "Activar", Height = 48, Margin = new Thickness(0, 10, 0, 0), IsDefault = true, Style = (Style)FindResource("GradientButton") };
+        var credits = new TextBlock
+        {
+            Text = "Desarrollada y distribuida por JCell Taller de Telefonía Móvil.\nCreador: Adiel Chirolde García.",
+            TextAlignment = TextAlignment.Center, FontSize = 11, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(0, 20, 0, 0),
         };
 
-        var panel = new StackPanel { Margin = new Thickness(20) };
-        panel.Children.Add(new TextBlock { Text = "Introduzca la clave de activación", FontSize = 16 });
+        var panel = new StackPanel { Margin = new Thickness(28) };
+        panel.Children.Add(logo);
+        panel.Children.Add(title);
+        panel.Children.Add(sub);
+        panel.Children.Add(info);
         panel.Children.Add(box);
         panel.Children.Add(error);
         panel.Children.Add(ok);
+        panel.Children.Add(credits);
         Content = panel;
-        Loaded += (_, _) => box.Focus();
+
+        ok.Click += (_, _) =>
+        {
+            if (Activation.IsValid(box.Text)) DialogResult = true;
+            else { error.Visibility = Visibility.Visible; Fx.Shake(box); }
+        };
+        box.TextChanged += (_, _) => error.Visibility = Visibility.Hidden;
+        Loaded += (_, _) => { box.Focus(); Fx.StaggerIn(panel); };
     }
 }
