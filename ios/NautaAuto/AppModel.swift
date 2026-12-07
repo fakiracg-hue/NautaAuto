@@ -168,19 +168,22 @@ final class AppModel: ObservableObject {
         store.voice = on
     }
 
-    /// Reintento inmediato; también anula cualquier pausa.
-    func connect() { kick(clearBlock: true) }
+    /// Reintento inmediato; vuelve a activar la reconexión automática.
+    func connect() {
+        store.manualOff = false
+        kick(clearBlock: true)
+    }
 
     func refresh() { kick(clearBlock: false) }
 
-    /// Cierra la sesión y pausa la reconexión automática unos minutos.
+    /// Cierra la sesión y deja la reconexión automática apagada hasta pulsar "Conectar ahora".
     func disconnect() {
-        pausedUntil = Date().addingTimeInterval(10 * 60)
+        store.manualOff = true
         Task {
             if await client.logout() {
                 store.session = nil
                 baseSeconds = nil
-                set(.disconnected, "Sesión cerrada; reconexión automática en pausa 10 min")
+                set(.disconnected, "Sesión cerrada. Pulse «Conectar ahora» para volver a conectar")
             } else {
                 set(.error, "No se pudo cerrar la sesión; use el portal en el navegador")
             }
@@ -214,6 +217,11 @@ final class AppModel: ObservableObject {
                 if !activated { await sleep(2); continue }
                 if !hasCredentials {
                     set(.disconnected, "Guarde sus credenciales")
+                    await sleep(30)
+                    continue
+                }
+                if store.manualOff {
+                    set(.disconnected, "Desconectado. Pulse «Conectar ahora» para volver a conectar")
                     await sleep(30)
                     continue
                 }

@@ -56,6 +56,12 @@ final class Store {
         get { defaults.bool(forKey: "auto") }
         set { defaults.set(newValue, forKey: "auto") }
     }
+    /// El usuario pulsó Desconectar: no se reconecta hasta pulsar Conectar ahora.
+    var manualOff: Bool {
+        get { defaults.bool(forKey: "manualOff") }
+        set { defaults.set(newValue, forKey: "manualOff") }
+    }
+
     var voice: Bool {
         get { defaults.object(forKey: "voice") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "voice") }

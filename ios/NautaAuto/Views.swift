@@ -275,7 +275,7 @@ struct HomeView: View {
             }
             .buttonStyle(GradientButtonStyle())
             .disabled(!model.hasCredentials || model.indicator == .connecting)
-            Button("Desconectar (pausa de 10 min)") { model.disconnect() }
+            Button("Desconectar") { model.disconnect() }
                 .buttonStyle(OutlineButtonStyle())
         }
     }
