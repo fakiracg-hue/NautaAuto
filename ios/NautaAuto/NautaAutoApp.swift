@@ -15,6 +15,7 @@ struct ContentView: View {
         Group {
             if model.activated { HomeView(model: model) } else { ActivationView(model: model) }
         }
+        .preferredColorScheme(.dark)
         .onAppear { model.start() }
         .onChange(of: phase) { newPhase in
             if newPhase == .active { model.refresh() }

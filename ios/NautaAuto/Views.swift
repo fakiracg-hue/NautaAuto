@@ -1,29 +1,199 @@
 import SwiftUI
 
-private let brandBlue = Color(red: 0.145, green: 0.388, blue: 0.922)
-private let brandPurple = Color(red: 0.416, green: 0.247, blue: 0.878)
+// Paleta JCell: azul, morado y cian sobre azul noche (la misma que JCell APN).
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+}
+
+private let jBlue = Color(hex: 0x3D8BFF)
+private let jPurple = Color(hex: 0x7C4DFF)
+private let jCyan = Color(hex: 0x22E5FF)
+private let textMain = Color(hex: 0xEAF0FF)
+private let textDim = Color(hex: 0x93A0C8)
+private let stateOk = Color(hex: 0x3DDC97)
+private let stateWarn = Color(hex: 0xFFB74D)
+private let stateErr = Color(hex: 0xFF5370)
+
+/// Fondo degradado azul noche.
+private struct JBackground: View {
+    var body: some View {
+        LinearGradient(colors: [Color(hex: 0x070B1F), Color(hex: 0x0E1440), Color(hex: 0x1B1052)],
+                       startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+    }
+}
+
+/// Tarjeta translúcida con borde cian.
+private struct GlassCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .background(Color(hex: 0x111833).opacity(0.8))
+            .cornerRadius(20)
+            .overlay(RoundedRectangle(cornerRadius: 20).stroke(jCyan.opacity(0.27), lineWidth: 1))
+    }
+}
+
+private extension View {
+    func glassCard() -> some View { modifier(GlassCard()) }
+    func staggerIn(_ index: Int) -> some View { modifier(StaggerIn(index: index)) }
+}
+
+/// Entrada escalonada: fundido y subida suave según la posición.
+private struct StaggerIn: ViewModifier {
+    let index: Int
+    @State private var shown = false
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 30)
+            .onAppear { withAnimation(.easeOut(duration: 0.45).delay(0.07 * Double(index))) { shown = true } }
+    }
+}
+
+private struct GradientButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(LinearGradient(colors: [jBlue, jPurple], startPoint: .leading, endPoint: .trailing))
+            .cornerRadius(16)
+            .opacity(enabled ? 1 : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+private struct OutlineButtonStyle: ButtonStyle {
+    var tint: Color = jCyan
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundColor(tint)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(Color.white.opacity(configuration.isPressed ? 0.12 : 0.07))
+            .cornerRadius(16)
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(tint.opacity(0.53), lineWidth: 1))
+    }
+}
+
+/// Sacudida horizontal para señalar un error.
+private struct Shake: GeometryEffect {
+    var shakes: CGFloat
+    var animatableData: CGFloat {
+        get { shakes }
+        set { shakes = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 12 * sin(shakes * .pi * 4), y: 0))
+    }
+}
+
+/// Campo de texto oscuro con borde cian.
+private struct JField: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(12)
+            .foregroundColor(textMain)
+            .accentColor(jCyan)
+            .background(Color(hex: 0x1A2347))
+            .cornerRadius(12)
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(jCyan.opacity(0.4), lineWidth: 1))
+    }
+}
+
+/// Anillo de estado: gira mientras conecta y se cierra con el icono en los demás estados.
+private struct StatusRing: View {
+    let indicator: Indicator
+    let color: Color
+    let symbol: String
+    @State private var spin = false
+    @State private var fill: CGFloat = 0
+
+    private var connecting: Bool { indicator == .connecting }
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.13), lineWidth: 10)
+            if connecting {
+                Circle().trim(from: 0, to: 0.75)
+                    .stroke(
+                        AngularGradient(gradient: Gradient(colors: [jPurple, jCyan]), center: .center,
+                                        startAngle: .degrees(0), endAngle: .degrees(270)),
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(spin ? 360 : 0))
+            } else {
+                Circle().trim(from: 0, to: fill)
+                    .stroke(color.opacity(0.25), style: StrokeStyle(lineWidth: 22, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Circle().trim(from: 0, to: fill)
+                    .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            Image(systemName: symbol).font(.system(size: 52)).foregroundColor(color)
+        }
+        .frame(width: 160, height: 160)
+        .padding(10)
+        .onAppear { update() }
+        .onChange(of: indicator) { _ in update() }
+    }
+
+    private func update() {
+        if connecting {
+            fill = 0
+            withAnimation(nil) { spin = false }
+            withAnimation(.linear(duration: 1.3).repeatForever(autoreverses: false)) { spin = true }
+        } else {
+            withAnimation(nil) { spin = false; fill = 0 }
+            withAnimation(.easeOut(duration: 0.7)) { fill = 1 }
+        }
+    }
+}
 
 struct ActivationView: View {
     @ObservedObject var model: AppModel
     @State private var key = ""
+    @State private var attempts: CGFloat = 0
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image("logo_full").resizable().scaledToFit().frame(width: 160, height: 160)
-            Text("NautaAuto").font(.largeTitle.bold())
-            Text("Introduzca la clave de activación")
-            TextField("Clave de activación", text: $key)
-                .textFieldStyle(.roundedBorder)
-                .autocapitalization(.allCharacters)
-                .disableAutocorrection(true)
-            if model.activationError { Text("Clave incorrecta").foregroundColor(.red) }
-            Button("Activar") { model.activate(key) }
-                .buttonStyle(.borderedProminent)
-                .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
-            Spacer()
+        ZStack {
+            JBackground()
+            ScrollView {
+                VStack(spacing: 14) {
+                    Image("logo_mark").resizable().scaledToFit().frame(width: 150, height: 150).staggerIn(0)
+                    Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(textMain).staggerIn(1)
+                    Text("ACTIVACIÓN").font(.subheadline.weight(.semibold)).tracking(4).foregroundColor(jCyan).staggerIn(2)
+                    Text("Introduzca la clave de activación que le entregó JCell.")
+                        .multilineTextAlignment(.center).foregroundColor(textDim)
+                        .padding(.top, 12).staggerIn(3)
+                    TextField("Clave de activación", text: $key)
+                        .modifier(JField())
+                        .autocapitalization(.allCharacters)
+                        .disableAutocorrection(true)
+                        .modifier(Shake(shakes: attempts))
+                        .staggerIn(4)
+                    if model.activationError {
+                        Text("Clave incorrecta").foregroundColor(stateErr).font(.footnote)
+                    }
+                    Button("Activar") {
+                        model.activate(key)
+                        if !model.activated { withAnimation(.linear(duration: 0.45)) { attempts += 1 } }
+                    }
+                    .buttonStyle(GradientButtonStyle())
+                    .disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .staggerIn(5)
+                    Text("Desarrollada y distribuida por JCell Taller de Telefonía Móvil.\nCreador: Adiel Chirolde García.")
+                        .font(.caption).multilineTextAlignment(.center).foregroundColor(textDim)
+                        .padding(.top, 32)
+                }
+                .padding(28)
+            }
         }
-        .padding(24)
     }
 }
 
@@ -35,10 +205,10 @@ struct HomeView: View {
 
     private var color: Color {
         switch model.indicator {
-        case .connected: return Color(red: 0, green: 0.41, blue: 0.36)
-        case .connecting: return .orange
-        case .error: return .red
-        case .disconnected: return .gray
+        case .connected: return stateOk
+        case .connecting: return jCyan
+        case .error: return stateErr
+        case .disconnected: return stateWarn
         }
     }
 
@@ -51,143 +221,114 @@ struct HomeView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                header
-                statusCard
-                actions
-                settings
-                logCard
-                aboutCard
+        ZStack {
+            JBackground()
+            ScrollView {
+                VStack(spacing: 16) {
+                    header.staggerIn(0)
+                    statusArea.staggerIn(1)
+                    actions.staggerIn(2)
+                    settings.staggerIn(3)
+                    logCard.staggerIn(4)
+                    aboutCard.staggerIn(5)
+                }
+                .padding(16)
             }
-            .padding(.bottom, 24)
         }
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .onAppear { user = model.savedUser; editing = !model.hasCredentials }
     }
 
-    /// Encabezado con degradado y el logo de JCell sobre una insignia blanca.
     private var header: some View {
-        HStack(spacing: 16) {
-            Image("logo_mark")
-                .resizable().scaledToFit()
-                .padding(6)
-                .frame(width: 72, height: 72)
-                .background(Color.white)
-                .cornerRadius(20)
+        HStack(spacing: 12) {
+            Image("logo_mark").resizable().scaledToFit().frame(width: 72, height: 72)
                 .accessibilityLabel("Logo de JCell Taller de Celulares")
-            VStack(alignment: .leading, spacing: 4) {
-                Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(.white)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(textMain)
                 Text(model.savedUser.isEmpty ? "Configure su cuenta Nauta" : model.savedUser)
-                    .foregroundColor(.white.opacity(0.9))
+                    .foregroundColor(jCyan)
             }
             Spacer()
         }
-        .padding(24)
-        .background(
-            LinearGradient(colors: [brandBlue, brandPurple], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .clipShape(RoundedRectangle(cornerRadius: 28))
-                .ignoresSafeArea(edges: .top)
-        )
     }
 
-    private var statusCard: some View {
+    private var statusArea: some View {
         VStack(spacing: 12) {
-            ZStack {
-                Circle().fill(color.opacity(0.15)).frame(width: 96, height: 96)
-                if model.indicator == .connecting { ProgressView().scaleEffect(2).tint(color) }
-                Image(systemName: symbol).font(.system(size: 40)).foregroundColor(color)
-            }
+            StatusRing(indicator: model.indicator, color: color, symbol: symbol)
             Text(model.indicator.rawValue).font(.title2.bold()).foregroundColor(color)
             if !model.detail.isEmpty {
-                Text(model.detail).multilineTextAlignment(.center).foregroundColor(.secondary)
+                Text(model.detail).multilineTextAlignment(.center).foregroundColor(textDim)
             }
             VStack(spacing: 2) {
-                Text("Tiempo restante").font(.caption)
-                Text(model.timeLeft).font(.title.bold().monospacedDigit())
+                Text("Tiempo restante (última consulta)").font(.caption).foregroundColor(textDim)
+                Text(model.timeLeft).font(.title.bold().monospacedDigit()).foregroundColor(jCyan)
             }
             .frame(maxWidth: .infinity)
-            .padding(12)
-            .background(Color(.tertiarySystemGroupedBackground))
-            .cornerRadius(16)
+            .glassCard()
         }
-        .padding(20)
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(24)
-        .padding(.horizontal, 16)
         .animation(.easeInOut, value: model.indicator)
     }
 
     private var actions: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Button { model.connect() } label: {
-                Label("Conectar ahora", systemImage: "bolt.fill").frame(maxWidth: .infinity, minHeight: 36)
+                Label("Conectar ahora", systemImage: "bolt.fill")
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(GradientButtonStyle())
             .disabled(!model.hasCredentials || model.indicator == .connecting)
             Button("Desconectar (pausa de 10 min)") { model.disconnect() }
+                .buttonStyle(OutlineButtonStyle())
         }
-        .padding(.horizontal, 16)
     }
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Reconexión automática siempre activa").font(.headline)
+            Text("Reconexión automática siempre activa").font(.headline).foregroundColor(textMain)
             Text("Funciona con la app abierta; la pantalla no se apaga sola. La sesión abierta consume tiempo.")
-                .font(.caption).foregroundColor(.secondary)
+                .font(.caption).foregroundColor(textDim)
             Toggle("Avisos de voz y notificación", isOn: Binding(
                 get: { model.voice }, set: { model.setVoice($0) }))
-            Button(editing ? "Ocultar ajustes" : "Ajustes de la cuenta") { editing.toggle() }
+                .toggleStyle(SwitchToggleStyle(tint: jPurple))
+                .foregroundColor(textMain)
+            Button(editing ? "Ocultar ajustes" : "Ajustes de la cuenta") { withAnimation { editing.toggle() } }
+                .foregroundColor(jCyan)
             if editing {
                 TextField("usuario@nauta.com.cu", text: $user)
-                    .textFieldStyle(.roundedBorder)
+                    .modifier(JField())
                     .keyboardType(.emailAddress)
                     .autocapitalization(.none)
                     .disableAutocorrection(true)
                 SecureField(model.hasCredentials ? "Contraseña (en blanco conserva la guardada)" : "Contraseña", text: $password)
-                    .textFieldStyle(.roundedBorder)
-                HStack {
-                    Button("Guardar") { model.save(user: user, password: password); password = ""; editing = false }
-                        .buttonStyle(.borderedProminent)
-                    Button("Borrar", role: .destructive) { model.forget(); user = ""; password = "" }
-                }
+                    .modifier(JField())
+                Button("Guardar") { model.save(user: user, password: password); password = ""; editing = false }
+                    .buttonStyle(GradientButtonStyle())
+                Button("Borrar credenciales") { model.forget(); user = ""; password = "" }
+                    .buttonStyle(OutlineButtonStyle(tint: stateErr))
             }
-            Text(model.certInfo).font(.caption).foregroundColor(.secondary)
+            Text(model.certInfo).font(.caption).foregroundColor(textDim)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(20)
-        .padding(.horizontal, 16)
+        .glassCard()
     }
 
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Registro de eventos").font(.headline)
-            if model.log.isEmpty { Text("Sin eventos todavía").font(.caption) }
+            Text("Registro de eventos").font(.headline).foregroundColor(textMain)
+            if model.log.isEmpty { Text("Sin eventos todavía").font(.caption).foregroundColor(textDim) }
             ForEach(Array(model.log.prefix(30).enumerated()), id: \.offset) { _, line in
-                Text(line).font(.caption)
+                Text(line).font(.caption).foregroundColor(textDim)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(20)
-        .padding(.horizontal, 16)
+        .glassCard()
     }
 
     /// Créditos de la aplicación.
     private var aboutCard: some View {
         VStack(spacing: 6) {
             Image("logo_full").resizable().scaledToFit().frame(width: 140, height: 140)
-            Text("Aplicación desarrollada y distribuida por JCell Taller de Telefonía Móvil")
-                .multilineTextAlignment(.center)
-            Text("Creador: Adiel Chirolde García").font(.headline)
+            Text("Desarrollada y distribuida por JCell Taller de Telefonía Móvil.")
+                .multilineTextAlignment(.center).foregroundColor(textDim)
+            Text("Creador: Adiel Chirolde García.").font(.headline).foregroundColor(textMain)
         }
         .frame(maxWidth: .infinity)
-        .padding(16)
-        .background(Color(.secondarySystemGroupedBackground))
-        .cornerRadius(20)
-        .padding(.horizontal, 16)
+        .glassCard()
     }
 }
