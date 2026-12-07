@@ -40,7 +40,7 @@
 
             <StackPanel Margin="0,16,0,0">
                 <Button x:Name="ConnectButton" Content="⚡  Conectar ahora" Height="52" Style="{StaticResource GradientButton}" Click="Connect_Click" />
-                <Button Content="Desconectar (pausa de 10 min)" Height="44" Margin="0,10,0,0" Style="{StaticResource OutlineButton}" Click="Disconnect_Click" />
+                <Button Content="Desconectar" Height="44" Margin="0,10,0,0" Style="{StaticResource OutlineButton}" Click="Disconnect_Click" />
             </StackPanel>
 
             <Border Background="{StaticResource Glass}" BorderBrush="{StaticResource GlassBorder}" BorderThickness="1"

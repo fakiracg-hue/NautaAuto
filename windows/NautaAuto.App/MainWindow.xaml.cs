@@ -241,6 +241,12 @@ public partial class MainWindow : Window
                     await Sleep(TimeSpan.FromSeconds(30));
                     continue;
                 }
+                if (_settings.ManualOff)
+                {
+                    SetStatus("Desconectado", "#FFB74D", "Desconectado. Pulse «Conectar ahora» para volver a conectar");
+                    await Sleep(TimeSpan.FromSeconds(30));
+                    continue;
+                }
                 if (_blocked)
                 {
                     SetStatus("Desconectado", "#FFB74D", "Detenido: revise usuario y contraseña y pulse Conectar ahora");
@@ -272,15 +278,21 @@ public partial class MainWindow : Window
 
     // ---- botones ----
 
-    private void Connect_Click(object sender, RoutedEventArgs e) => Kick(true);
+    private void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.ManualOff = false; // vuelve a funcionar la reconexión automática
+        _settings.Save();
+        Kick(true);
+    }
 
     private async void Disconnect_Click(object sender, RoutedEventArgs e)
     {
-        _pausedUntil = DateTime.UtcNow.AddMinutes(10);
+        _settings.ManualOff = true;
+        _settings.Save();
         var ok = await _client.LogoutAsync();
         SaveSession();
         _baseSeconds = null;
-        if (ok) SetStatus("Desconectado", "#FFB74D", "Sesión cerrada; reconexión automática en pausa 10 min");
+        if (ok) SetStatus("Desconectado", "#FFB74D", "Sesión cerrada. Pulse «Conectar ahora» para volver a conectar");
         else SetStatus("Error", "#FF5370", "No se pudo cerrar la sesión; use el portal en el navegador");
     }
 

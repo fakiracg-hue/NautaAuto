@@ -13,6 +13,8 @@ public class Settings
     public string Password { get; set; } = "";
     public bool AutoConnect { get; set; }
     public bool Voice { get; set; } = true;
+    /// <summary>El usuario pulsó Desconectar: no se reconecta hasta pulsar Conectar ahora.</summary>
+    public bool ManualOff { get; set; }
     public bool Activated { get; set; }
     public bool StartupConfigured { get; set; }
     public string? CertPin { get; set; }
