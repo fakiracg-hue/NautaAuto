@@ -14,7 +14,8 @@ sealed interface ReadResult {
 object ApnReader {
     private val PREFERRED: Uri = Uri.parse("content://telephony/carriers/preferapn")
 
-    fun read(context: Context): ReadResult = try {
+    fun read(context: Context): ReadResult {
+        return try {
         val found = mutableListOf<ApnEntry>()
         context.contentResolver.query(
             Telephony.Carriers.CONTENT_URI,
@@ -29,10 +30,11 @@ object ApnReader {
             }
         } ?: return ReadResult.Unreadable("El sistema no devolvió la lista de APN")
         ReadResult.Ok(found, preferredId(context))
-    } catch (e: SecurityException) {
-        ReadResult.Unreadable("Android bloquea la lectura de APN en este teléfono")
-    } catch (e: Exception) {
-        ReadResult.Unreadable("No se pudo leer la lista de APN (${e.javaClass.simpleName})")
+        } catch (e: SecurityException) {
+            ReadResult.Unreadable("Android bloquea la lectura de APN en este teléfono")
+        } catch (e: Exception) {
+            ReadResult.Unreadable("No se pudo leer la lista de APN (${e.javaClass.simpleName})")
+        }
     }
 
     private fun preferredId(context: Context): Long? = try {
