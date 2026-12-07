@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JCell APN</string>
+    <string name="credits">Desarrollada y distribuida por JCell Taller de Telefonía Móvil.\nCreador: Adiel Chirolde García.</string>
+    <string name="version_format">Versión %1$s · %2$s</string>
+
+    <string name="activation_title">Activación</string>
+    <string name="activation_info">Introduce el código que te entregó JCell para usar la aplicación.</string>
+    <string name="activation_hint">Código de activación</string>
+    <string name="activation_button">Activar</string>
+    <string name="activation_wrong">Código incorrecto. Verifícalo e inténtalo de nuevo.</string>
+
+    <string name="status_checking">Verificando…</string>
+    <string name="detail_checking">Buscando el APN NAUTA en tu teléfono</string>
+    <string name="status_present">APN Detectado</string>
+    <string name="detail_present_pref">El APN NAUTA ya está configurado y seleccionado.</string>
+    <string name="detail_present_nopref">El APN NAUTA existe. Si no tienes datos, selecciónalo en Ajustes › Redes móviles › Nombres de punto de acceso.</string>
+    <string name="status_absent">APN no encontrado</string>
+    <string name="detail_absent">Se va a crear el APN NAUTA.</string>
+    <string name="status_configuring">Configurando...</string>
+    <string name="detail_configuring">Creando el APN NAUTA con los parámetros de ETECSA</string>
+    <string name="status_success">APN Configurado con éxito</string>
+    <string name="detail_success">Ya puedes usar los datos móviles con NAUTA.</string>
+    <string name="status_guide">Configuración manual</string>
+    <string name="detail_guide">Android no permite que una app cree APN sin permisos de sistema ni root. Sigue la guía paso a paso: toma un minuto.</string>
+    <string name="status_unreadable">No se pudo verificar</string>
+    <string name="detail_unreadable">%s. Puedes configurarlo con la guía paso a paso.</string>
+    <string name="status_failed">No se pudo configurar</string>
+
+    <string name="btn_recheck">Verificar de nuevo</string>
+    <string name="btn_retry">Configurar automáticamente (root)</string>
+    <string name="btn_guide">Guía paso a paso</string>
+
+    <string name="sim_none">Sin SIM detectada</string>
+    <string name="sim_format">SIM: %1$s · %2$s</string>
+    <string name="sim_not_etecsa">La SIM no es de ETECSA (MCC 368 · MNC 01)</string>
+
+    <string name="back">Volver</string>
+    <string name="guide_title">Guía paso a paso</string>
+    <string name="guide_intro">Android solo permite crear APN a las apps del sistema. Hazlo manualmente con estos pasos; cada valor se copia con un toque.</string>
+    <string name="guide_steps">1. Pulsa «Abrir ajustes de APN».\n2. Toca «+» (o ⋮ › APN nuevo).\n3. Rellena cada campo con los valores de la lista. Los que dicen «No definido» déjalos vacíos.\n4. Menú ⋮ › Guardar.\n5. Marca el APN NAUTA en la lista.\n6. Activa los datos móviles.</string>
+    <string name="guide_open">Abrir ajustes de APN</string>
+    <string name="guide_params">Valores del APN</string>
+    <string name="copy">Copiar</string>
+    <string name="copied">«%s» copiado</string>
+</resources>

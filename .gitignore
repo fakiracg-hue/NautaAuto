@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+build/
+/captures/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+.externalNativeBuild/
+.cxx/
+
+# Claves y paquetes: nunca subir claves de firma
+*.keystore
+*.jks
+*.apk
+*.aab
+*.ap_
+
+# Sistema
+.DS_Store
+Thumbs.db
