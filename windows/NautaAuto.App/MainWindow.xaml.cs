@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.ComponentModel;
 using System.Net;
 using System.Net.Http;
@@ -10,6 +12,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -34,6 +37,13 @@ public partial class MainWindow : Window
     private bool _exiting;
     private string _lastKey = "";
 
+    // Varias cuentas y aviso de poco tiempo
+    private readonly HashSet<string> _failedAccounts = new();
+    private readonly LowTime _lowTime = new();
+    private long? _lastLeft;
+    private bool _skipSleep;
+    private DateTime? _connectedAt;
+
     // Contador local del tiempo restante: se resincroniza con el portal, pero avanza cada segundo
     private long? _baseSeconds;
     private long _baseAt;
@@ -48,6 +58,8 @@ public partial class MainWindow : Window
         UserBox.Text = _settings.User;
         VoiceBox.IsChecked = _settings.Voice;
         UpdateCertText();
+        RefreshAccounts();
+        RefreshWarn();
 
         // La reconexión automática es permanente: también arranca con Windows (una vez)
         if (!_settings.StartupConfigured)
@@ -66,6 +78,10 @@ public partial class MainWindow : Window
             Visible = true,
             ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
+        // Acceso rápido: conectar y desconectar sin abrir la ventana
+        _tray.ContextMenuStrip.Items.Add("Conectar ahora", null, (_, _) => ConnectNow());
+        _tray.ContextMenuStrip.Items.Add("Desconectar", null, async (_, _) => await DisconnectAsync());
+        _tray.ContextMenuStrip.Items.Add(new Forms.ToolStripSeparator());
         _tray.ContextMenuStrip.Items.Add("Abrir", null, (_, _) => Restore());
         _tray.ContextMenuStrip.Items.Add("Salir", null, (_, _) => { _exiting = true; Close(); });
         _tray.DoubleClick += (_, _) => Restore();
@@ -151,6 +167,13 @@ public partial class MainWindow : Window
     private void SetStatus(string status, string color, string detail, string? time = null)
     {
         _connected = status == "Conectado";
+        // Anota cuánto duró cada conexión
+        if (_connected) _connectedAt ??= DateTime.UtcNow;
+        else if (_connectedAt is { } since)
+        {
+            _connectedAt = null;
+            AddLog("Conexión activa durante " + TimeFormat.Format((long)(DateTime.UtcNow - since).TotalSeconds));
+        }
         StatusText.Text = "● " + status;
         var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
         StatusText.Foreground = brush;
@@ -178,8 +201,7 @@ public partial class MainWindow : Window
         var key = status + detail;
         if (key == _lastKey) return; // sin repetir en el registro
         _lastKey = key;
-        LogList.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {status}: {detail}");
-        while (LogList.Items.Count > 100) LogList.Items.RemoveAt(100);
+        AddLog($"{status}: {detail}");
 
         var state = status switch
         {
@@ -195,6 +217,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private void AddLog(string text)
+    {
+        LogList.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {text}");
+        while (LogList.Items.Count > 100) LogList.Items.RemoveAt(100);
+    }
+
+    /// <summary>Aviso con globo y voz (si las voces están activadas).</summary>
+    private void Alert(string text)
+    {
+        _tray.ShowBalloonTip(4000, "NautaAuto", text, Forms.ToolTipIcon.Info);
+        if (_settings.Voice) _voice.Say(text);
+    }
+
     private void SaveSession() { _settings.Session = _client.Session; _settings.Save(); }
 
     /// <summary>Un ciclo de comprobación y login. Devuelve (conectado, se puede reintentar).</summary>
@@ -203,7 +238,9 @@ public partial class MainWindow : Window
         switch (await _client.CheckAsync())
         {
             case Status.Online:
-                SetStatus("Conectado", "#3DDC97", "Hay Internet", await _client.TimeLeftAsync());
+                var left = await _client.TimeLeftAsync();
+                SetStatus("Conectado", "#3DDC97", "Hay Internet", left);
+                AfterConnected(left);
                 return (true, true);
             case Status.Unreachable:
                 SetStatus("Error", "#FF5370", "Sin red o el portal no responde");
@@ -212,9 +249,47 @@ public partial class MainWindow : Window
         SetStatus("Conectando", "#22E5FF", "Iniciando sesión…");
         var result = await _client.LoginAsync(_settings.User, _settings.Password);
         SaveSession();
-        if (result.Ok) SetStatus("Conectado", "#3DDC97", result.Message, result.TimeLeft);
-        else SetStatus("Error", "#FF5370", result.Message);
+        if (result.Ok)
+        {
+            SetStatus("Conectado", "#3DDC97", result.Message, result.TimeLeft);
+            AfterConnected(result.TimeLeft);
+        }
+        else
+        {
+            _lastLeft = null;
+            _lowTime.Reset();
+            SetStatus("Error", "#FF5370", result.Message);
+            if (!result.Retryable && TrySwitchAccount()) return (false, true);
+        }
         return (result.Ok, result.Retryable);
+    }
+
+    /// <summary>Con la conexión lograda: vuelve a armar el cambio de cuenta y avisa si queda poco tiempo.</summary>
+    private void AfterConnected(string? time)
+    {
+        _failedAccounts.Clear();
+        _lastLeft = TimeFormat.Parse(time);
+        if (_lowTime.Check(_lastLeft, _settings.WarnMinutes))
+        {
+            var m = (_lastLeft!.Value + 59) / 60;
+            Alert($"Quedan {m} {(m == 1 ? "minuto" : "minutos")} de conexión");
+        }
+    }
+
+    /// <summary>La cuenta en uso no sirve (sin tiempo, saldo o clave): pasa a la siguiente si hay otra.</summary>
+    private bool TrySwitchAccount()
+    {
+        _failedAccounts.Add(_settings.User);
+        var names = _settings.Accounts.Select(a => a.User).ToList();
+        if (AccountRotation.NextIndex(names, _settings.ActiveIndex, _failedAccounts) is not { } next) return false;
+        var old = _settings.User;
+        _settings.SetActive(next);
+        _settings.Save();
+        SetStatus("Conectando", "#22E5FF", "Cambiando a la cuenta " + _settings.User);
+        Alert($"Cuenta {old} sin servicio; cambiando a {_settings.User}");
+        RefreshAccounts();
+        _skipSleep = true;
+        return true;
     }
 
     // ---- bucle permanente ----
@@ -261,10 +336,18 @@ public partial class MainWindow : Window
                     continue;
                 }
                 var (connected, retry) = await AttemptAsync();
+                if (_skipSleep) { _skipSleep = false; failures = 0; continue; } // se cambió de cuenta: probar ya
                 // Insistir con datos erróneos (clave, saldo, bloqueo) puede bloquear la cuenta
                 if (!retry) _blocked = true;
                 failures = connected ? 0 : failures + 1;
-                await Sleep(Portal.RetryDelay(failures));
+                var wait = Portal.RetryDelay(failures);
+                // Para no pasarse del umbral del aviso de poco tiempo
+                if (connected && _lastLeft is { } left && _settings.WarnMinutes > 0 && left > _settings.WarnMinutes * 60L)
+                {
+                    var untilWarn = TimeSpan.FromSeconds(left - _settings.WarnMinutes * 60L + 1);
+                    if (untilWarn < wait) wait = untilWarn;
+                }
+                await Sleep(wait < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait);
             }
             catch (OperationCanceledException) { break; }
             catch (Exception e)
@@ -278,14 +361,18 @@ public partial class MainWindow : Window
 
     // ---- botones ----
 
-    private void Connect_Click(object sender, RoutedEventArgs e)
+    private void Connect_Click(object sender, RoutedEventArgs e) => ConnectNow();
+
+    private void ConnectNow()
     {
         _settings.ManualOff = false; // vuelve a funcionar la reconexión automática
         _settings.Save();
         Kick(true);
     }
 
-    private async void Disconnect_Click(object sender, RoutedEventArgs e)
+    private async void Disconnect_Click(object sender, RoutedEventArgs e) => await DisconnectAsync();
+
+    private async Task DisconnectAsync()
     {
         _settings.ManualOff = true;
         _settings.Save();
@@ -314,27 +401,118 @@ public partial class MainWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var user = UserBox.Text.Trim().ToLowerInvariant();
-        var password = PasswordBox.Password != "" ? PasswordBox.Password : user == _settings.User ? _settings.Password : "";
+        var password = PasswordBox.Password != ""
+            ? PasswordBox.Password
+            : _settings.Accounts.FirstOrDefault(a => a.User == user)?.Password ?? "";
         if (!Regex.IsMatch(user, @"^[^@\s]+@nauta\.(com|co)\.cu$") || password == "")
         {
             SetStatus("Error", "#FF5370", "Revise el usuario y la contraseña");
             return;
         }
-        _settings.User = user;
-        _settings.Password = password;
+        _settings.Upsert(user, password);
         _settings.Save();
         PasswordBox.Clear();
+        RefreshAccounts();
         SetStatus("Desconectado", "#FFB74D", "Credenciales guardadas cifradas");
         Kick(true); // reintenta ya, también si estaba detenido por datos erróneos
     }
 
     private void Forget_Click(object sender, RoutedEventArgs e)
     {
-        _settings.User = _settings.Password = "";
+        _settings.ClearAccounts();
         _settings.Save();
         UserBox.Clear();
         PasswordBox.Clear();
         _baseSeconds = null;
-        SetStatus("Desconectado", "#FFB74D", "Credenciales borradas");
+        RefreshAccounts();
+        SetStatus("Desconectado", "#FFB74D", "Todas las cuentas borradas");
+    }
+
+    // ---- cuentas y aviso de poco tiempo ----
+
+    private static Button SmallButton(string text, bool filled, double width) => new()
+    {
+        Content = text, Width = width, Height = 30, Margin = new Thickness(4, 0, 0, 0),
+        Style = (Style)Application.Current.FindResource(filled ? "GradientButton" : "OutlineButton"),
+    };
+
+    /// <summary>Lista las cuentas guardadas, con botones Usar y Quitar.</summary>
+    private void RefreshAccounts()
+    {
+        AccountsPanel.Children.Clear();
+        AccountsTitle.Visibility = _settings.Accounts.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var account in _settings.Accounts.ToList())
+        {
+            var active = account.User == _settings.User;
+            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            var remove = SmallButton("Quitar", false, 60);
+            remove.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x53, 0x70));
+            remove.Click += (_, _) => RemoveAccount(account.User);
+            DockPanel.SetDock(remove, Dock.Right);
+            row.Children.Add(remove);
+            if (active)
+            {
+                var tag = new TextBlock { Text = "En uso", Foreground = new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x97)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 4, 0) };
+                DockPanel.SetDock(tag, Dock.Right);
+                row.Children.Add(tag);
+            }
+            else
+            {
+                var use = SmallButton("Usar", true, 52);
+                use.Click += async (_, _) => await UseAccount(account.User);
+                DockPanel.SetDock(use, Dock.Right);
+                row.Children.Add(use);
+            }
+            row.Children.Add(new TextBlock
+            {
+                Text = account.User, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = active ? (Brush)FindResource("Cyan") : (Brush)FindResource("TextMain"),
+            });
+            AccountsPanel.Children.Add(row);
+        }
+    }
+
+    /// <summary>Cambia a otra cuenta: cierra la sesión actual y conecta con la elegida.</summary>
+    private async Task UseAccount(string user)
+    {
+        var index = _settings.Accounts.FindIndex(a => a.User == user);
+        if (index < 0 || user == _settings.User) return;
+        _settings.SetActive(index);
+        _settings.ManualOff = false;
+        _settings.Save();
+        _baseSeconds = null;
+        RefreshAccounts();
+        AddLog("Cuenta en uso: " + user);
+        await _client.LogoutAsync();
+        SaveSession();
+        Kick(true);
+    }
+
+    private void RemoveAccount(string user)
+    {
+        var wasActive = user == _settings.User;
+        _settings.Remove(user);
+        _settings.Save();
+        if (wasActive) _baseSeconds = null;
+        RefreshAccounts();
+        AddLog("Cuenta quitada: " + user);
+        if (wasActive) Kick(true);
+    }
+
+    private void RefreshWarn()
+    {
+        WarnPanel.Children.Clear();
+        foreach (var m in new[] { 0, 5, 10, 15, 30 })
+        {
+            var button = SmallButton(m == 0 ? "No" : m + " min", _settings.WarnMinutes == m, 58);
+            button.Click += (_, _) =>
+            {
+                _settings.WarnMinutes = m;
+                _settings.Save();
+                _lowTime.Reset();
+                RefreshWarn();
+            };
+            WarnPanel.Children.Add(button);
+        }
     }
 }

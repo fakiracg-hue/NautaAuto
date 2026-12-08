@@ -50,12 +50,19 @@
                     <TextBlock Text="La app vigila la conexión y vuelve a conectar sola." Foreground="{StaticResource TextDim}" FontSize="12" TextWrapping="Wrap" />
                     <CheckBox x:Name="VoiceBox" Content="Avisos de voz y notificación" Click="Voice_Click" IsChecked="True" Margin="0,12,0,8" />
                     <CheckBox x:Name="StartupBox" Content="Iniciar con Windows" Click="Startup_Click" />
-                    <TextBlock Text="Usuario Nauta" Margin="0,16,0,4" Foreground="{StaticResource TextDim}" />
+                    <TextBlock Text="Avisar cuando quede poco tiempo" Margin="0,16,0,4" FontWeight="SemiBold" />
+                    <StackPanel x:Name="WarnPanel" Orientation="Horizontal" />
+                    <TextBlock Text="Aviso con globo y voz, una sola vez por sesión." FontSize="12" Margin="0,4,0,0" Foreground="{StaticResource TextDim}" />
+                    <TextBlock x:Name="AccountsTitle" Text="Cuentas guardadas" Margin="0,16,0,4" FontWeight="SemiBold" />
+                    <StackPanel x:Name="AccountsPanel" />
+                    <TextBlock Text="Si una cuenta se queda sin tiempo o saldo, la app pasa sola a la siguiente." FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource TextDim}" />
+                    <TextBlock Text="Agregar o actualizar una cuenta" Margin="0,16,0,4" FontWeight="SemiBold" />
+                    <TextBlock Text="Usuario Nauta" Margin="0,0,0,4" Foreground="{StaticResource TextDim}" />
                     <TextBox x:Name="UserBox" Padding="8" />
                     <TextBlock Text="Contraseña (en blanco conserva la guardada)" Margin="0,10,0,4" Foreground="{StaticResource TextDim}" />
                     <PasswordBox x:Name="PasswordBox" Padding="8" />
-                    <Button Content="Guardar credenciales" Height="44" Margin="0,12,0,0" Style="{StaticResource GradientButton}" Click="Save_Click" />
-                    <Button Content="Olvidar credenciales" Height="36" Margin="0,8,0,0" Foreground="#FF5370" Style="{StaticResource OutlineButton}" Click="Forget_Click" />
+                    <Button Content="Guardar cuenta" Height="44" Margin="0,12,0,0" Style="{StaticResource GradientButton}" Click="Save_Click" />
+                    <Button Content="Borrar todas las cuentas" Height="36" Margin="0,8,0,0" Foreground="#FF5370" Style="{StaticResource OutlineButton}" Click="Forget_Click" />
                     <TextBlock x:Name="CertText" Margin="0,10,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextDim}" />
                 </StackPanel>
             </Border>
