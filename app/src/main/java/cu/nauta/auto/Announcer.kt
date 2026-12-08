@@ -69,6 +69,14 @@ class StatusAnnouncer(private val context: Context, private val enabled: () -> B
         speak(message)
     }
 
+    /** Aviso con notificación y voz (por ejemplo, queda poco tiempo). */
+    @Synchronized
+    fun alert(message: String) {
+        if (!enabled()) return
+        notify(message)
+        speak(message)
+    }
+
     /** Aviso informativo sin voz. */
     fun info(message: String) {
         if (enabled()) notify(message)

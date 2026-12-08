@@ -178,3 +178,18 @@ fun StatusRing(indicator: Indicator, color: Color, modifier: Modifier = Modifier
         )
     }
 }
+
+/** Opción seleccionable en forma de pastilla. */
+@Composable
+fun JChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (selected) Brush.horizontalGradient(listOf(JBlue, JPurple)) else Brush.horizontalGradient(listOf(Color(0x11FFFFFF), Color(0x11FFFFFF))))
+            .border(BorderStroke(1.dp, if (selected) Color.Transparent else JCyan.copy(alpha = 0.4f)), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = if (selected) Color.White else JCyan, style = MaterialTheme.typography.labelMedium) }
+}

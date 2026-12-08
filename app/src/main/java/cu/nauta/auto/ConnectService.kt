@@ -34,6 +34,7 @@ data class ServiceEvent(val indicator: Indicator, val detail: String, val timeLe
 class ConnectService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var loop: Job? = null
+    private val lowTime = LowTimeLogic()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,6 +55,7 @@ class ConnectService : Service() {
     private suspend fun watch() {
         val app = application as NautaApp
         var failures = 0
+        val failed = mutableSetOf<String>() // cuentas que ya fallaron en esta ronda
         while (scope.isActive && app.prefs.activated) {
             val credentials = app.prefs.credentials ?: break // se reinicia al guardar credenciales
             if (app.prefs.manualOff) {
@@ -75,11 +77,14 @@ class ConnectService : Service() {
                 continue
             }
             var connected = false
+            var timeLeft: String? = null
+            var switched = false
             try {
                 when (val status = app.repository.checkStatus()) {
                     ConnectionStatus.Online -> {
                         connected = true
-                        publish(ServiceEvent(Indicator.CONNECTED, "Hay Internet", app.repository.remainingTime()))
+                        timeLeft = app.repository.remainingTime()
+                        publish(ServiceEvent(Indicator.CONNECTED, "Hay Internet", timeLeft))
                     }
                     ConnectionStatus.NoNetwork -> publish(ServiceEvent(Indicator.DISCONNECTED, "Sin red; esperando"))
                     is ConnectionStatus.PortalUnreachable -> publish(ServiceEvent(Indicator.ERROR, status.reason))
@@ -88,12 +93,29 @@ class ConnectService : Service() {
                         when (val result = app.repository.login(credentials)) {
                             is LoginResult.Success -> {
                                 connected = true
+                                timeLeft = result.timeLeft
                                 publish(ServiceEvent(Indicator.CONNECTED, "Sesión iniciada", result.timeLeft))
                             }
                             is LoginResult.Failure -> {
                                 publish(ServiceEvent(Indicator.ERROR, result.message))
                                 // Insistir con datos erróneos (clave, saldo, bloqueo) puede bloquear la cuenta
-                                if (!result.retryable) pausedUntil = Long.MAX_VALUE
+                                if (!result.retryable) {
+                                    failed += credentials.username
+                                    val accounts = app.prefs.accounts
+                                    val next = AccountRotation.nextIndex(
+                                        accounts.map { it.username }, app.prefs.activeIndex, failed,
+                                    )
+                                    if (next != null) {
+                                        // Con otra cuenta guardada se sigue sin parar
+                                        app.prefs.activeIndex = next
+                                        val name = accounts[next].username
+                                        publish(ServiceEvent(Indicator.CONNECTING, "Cambiando a la cuenta $name"))
+                                        app.announcer.info("Cuenta ${credentials.username} sin servicio; cambiando a $name")
+                                        switched = true
+                                    } else {
+                                        pausedUntil = Long.MAX_VALUE
+                                    }
+                                }
                             }
                         }
                     }
@@ -103,8 +125,25 @@ class ConnectService : Service() {
             } catch (e: Exception) {
                 publish(ServiceEvent(Indicator.ERROR, "Fallo inesperado: ${e.javaClass.simpleName}"))
             }
+            if (switched) { failures = 0; continue }
+            if (connected) failed.clear()
             failures = if (connected) 0 else failures + 1
-            sleep(retryDelayMillis(failures))
+
+            // Aviso de poco tiempo; la espera se acorta para no pasarse del umbral
+            val left = if (connected) timeLeft?.let(TimeFormat::parse) else null
+            var wait = retryDelayMillis(failures)
+            if (left != null) {
+                val minutes = app.prefs.warnMinutes
+                if (lowTime.check(left, minutes)) {
+                    val m = (left + 59) / 60
+                    app.announcer.alert("Quedan $m ${if (m == 1L) "minuto" else "minutos"} de conexión")
+                } else if (minutes > 0 && left > minutes * 60L) {
+                    wait = minOf(wait, (left - minutes * 60L) * 1000 + 1000)
+                }
+            } else {
+                lowTime.reset()
+            }
+            sleep(maxOf(wait, 1_000L))
         }
         stopSelf()
     }
@@ -116,6 +155,7 @@ class ConnectService : Service() {
 
     private fun publish(event: ServiceEvent) {
         _events.value = event
+        runCatching { ConnectWidget.refresh(this) }
         (application as NautaApp).announcer.update(event.indicator)
         ContextCompat.getSystemService(this, NotificationManager::class.java)!!
             .notify(ID, notification("${event.indicator.label}: ${event.detail}"))

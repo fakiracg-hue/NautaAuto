@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Nauta Auto</string>
+    <string name="shortcut_connect">Conectar</string>
+    <string name="shortcut_connect_long">Conectar a Nauta</string>
+    <string name="shortcut_disconnect">Desconectar</string>
+    <string name="shortcut_disconnect_long">Desconectar de Nauta</string>
+    <string name="widget_desc">Estado de la conexión y botones para conectar y desconectar</string>
 </resources>

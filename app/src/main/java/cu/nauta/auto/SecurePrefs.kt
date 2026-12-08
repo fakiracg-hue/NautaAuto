@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Credenciales, sesión y ajustes cifrados.
@@ -20,15 +22,47 @@ class SecurePrefs(context: Context) : SessionStore {
 
     private fun put(block: SharedPreferences.Editor.() -> Unit) = prefs.edit().apply(block).apply()
 
-    var credentials: Credentials?
+    /** Todas las cuentas guardadas (cifradas). Lee también el formato antiguo de una sola cuenta. */
+    var accounts: List<Credentials>
         get() {
-            val u = prefs.getString("user", null) ?: return null
-            val p = prefs.getString("pass", null) ?: return null
-            return Credentials(u, p)
+            val raw = prefs.getString("accounts", null)
+            if (raw != null) {
+                return runCatching {
+                    val array = JSONArray(raw)
+                    (0 until array.length()).map { i ->
+                        array.getJSONObject(i).let { Credentials(it.getString("u"), it.getString("p")) }
+                    }
+                }.getOrDefault(emptyList())
+            }
+            val u = prefs.getString("user", null) ?: return emptyList()
+            val p = prefs.getString("pass", null) ?: return emptyList()
+            return listOf(Credentials(u, p))
         }
-        set(value) = put {
-            if (value == null) { remove("user"); remove("pass") }
-            else { putString("user", value.username); putString("pass", value.password) }
+        set(list) = put {
+            remove("user"); remove("pass")
+            if (list.isEmpty()) { remove("accounts"); remove("active") }
+            else {
+                val array = JSONArray()
+                list.forEach { array.put(JSONObject().put("u", it.username).put("p", it.password)) }
+                putString("accounts", array.toString())
+            }
+        }
+
+    /** Posición de la cuenta en uso dentro de [accounts]. */
+    var activeIndex: Int
+        get() = prefs.getInt("active", 0)
+        set(v) = put { putInt("active", v) }
+
+    /** Cuenta en uso. Al asignar, se agrega (o actualiza) y queda como la activa; null borra todas. */
+    var credentials: Credentials?
+        get() = accounts.let { it.getOrNull(activeIndex) ?: it.firstOrNull() }
+        set(value) {
+            if (value == null) { accounts = emptyList(); return }
+            val list = accounts.toMutableList()
+            val i = list.indexOfFirst { it.username == value.username }
+            if (i >= 0) list[i] = value else list.add(value)
+            accounts = list
+            activeIndex = list.indexOfFirst { it.username == value.username }
         }
 
     override var session: Session?
@@ -63,6 +97,11 @@ class SecurePrefs(context: Context) : SessionStore {
     var activated: Boolean
         get() = prefs.getBoolean("activated", false)
         set(v) = put { putBoolean("activated", v) }
+
+    /** Minutos restantes a partir de los cuales se avisa (0 = sin aviso). */
+    var warnMinutes: Int
+        get() = prefs.getInt("warn_min", 10)
+        set(v) = put { putInt("warn_min", v) }
 
     /** Avisos de voz y notificación al cambiar la conexión. */
     var voice: Boolean

@@ -67,6 +67,16 @@ fun NautaAutoApp(vm: MainViewModel) {
                         }
                         Switch(checked = state.voice, onCheckedChange = vm::setVoice, colors = jSwitchColors())
                     }
+                    Text("Avisar cuando quede poco tiempo", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0, 5, 10, 15, 30).forEach { m ->
+                            JChip(if (m == 0) "No" else "$m min", state.warnMinutes == m, { vm.setWarnMinutes(m) })
+                        }
+                    }
+                    Text(
+                        "Avisa con notificación y voz, una sola vez por sesión.",
+                        style = MaterialTheme.typography.bodySmall, color = TextDim,
+                    )
                     TextButton(
                         onClick = { editing = !editing },
                         colors = ButtonDefaults.textButtonColors(contentColor = JCyan),
@@ -132,6 +142,35 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
     var password by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.accounts.isNotEmpty()) {
+            Text("Cuentas guardadas", style = MaterialTheme.typography.titleMedium)
+            state.accounts.forEach { name ->
+                val active = name == state.savedUser
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        name, Modifier.weight(1f), maxLines = 1,
+                        color = if (active) JCyan else TextMain, style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (active) Text("En uso", color = StateOk, style = MaterialTheme.typography.bodySmall)
+                    else TextButton(
+                        onClick = { vm.selectAccount(name) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = JCyan),
+                    ) { Text("Usar") }
+                    TextButton(
+                        onClick = { vm.removeAccount(name) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = StateErr),
+                    ) { Text("Quitar") }
+                }
+            }
+            Text(
+                "Si una cuenta se queda sin tiempo o saldo, la app pasa sola a la siguiente.",
+                style = MaterialTheme.typography.bodySmall, color = TextDim,
+            )
+        }
+        Text(
+            if (state.accounts.isEmpty()) "Cuenta Nauta" else "Agregar o actualizar una cuenta",
+            style = MaterialTheme.typography.titleMedium,
+        )
         OutlinedTextField(
             user, { user = it },
             label = { Text("Usuario Nauta") },
@@ -154,8 +193,8 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(140.dp)) {
-                GradientButton("Guardar", {
+            Box(Modifier.width(170.dp)) {
+                GradientButton("Guardar cuenta", {
                     vm.save(user, password)
                     if (password.isNotEmpty() || state.hasCredentials) { password = ""; onSaved() }
                 })
@@ -163,7 +202,7 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
             TextButton(
                 onClick = { vm.forget(); user = ""; password = "" },
                 colors = ButtonDefaults.textButtonColors(contentColor = StateErr),
-            ) { Text("Borrar") }
+            ) { Text("Borrar todas") }
         }
         Text(
             "Certificado del portal: " + (state.pin?.let { "obtenido automáticamente (${it.take(16)}…)" }

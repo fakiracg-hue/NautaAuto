@@ -64,3 +64,9 @@ Aplicación desarrollada y distribuida por **JCell Taller de Telefonía Móvil**
 - "Desconectar" cierra la sesión y apaga la reconexión de forma permanente (también tras reiniciar el teléfono) hasta que se pulse "Conectar ahora".
 - El certificado del portal se obtiene y se renueva automáticamente. Compromiso: una red falsa con el mismo nombre podría presentar otro certificado y la app lo aceptaría; úsela en redes de confianza.
 - El tiempo restante avanza cada segundo y se resincroniza con el portal cada 30 s.
+
+## Nuevas funciones
+
+- **Varias cuentas**: guarda todas las cuentas Nauta que quieras (cifradas). Si la cuenta en uso se queda sin tiempo o saldo, la app pasa sola a la siguiente; si fallan todas, se detiene para no bloquearlas. Se puede elegir la cuenta a mano con "Usar".
+- **Aviso de poco tiempo**: notificación y voz cuando queden 5, 10, 15 o 30 minutos (a elegir), una sola vez por sesión. El registro anota cuánto duró cada conexión.
+- **Acceso rápido**: botón en los ajustes rápidos (Android 7+), atajos al mantener pulsado el icono (Android 7.1+) y widget de pantalla de inicio con los botones Conectar y Desconectar.

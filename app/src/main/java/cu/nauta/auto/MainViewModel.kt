@@ -28,6 +28,8 @@ data class UiState(
     val detail: String = "",
     val timeLeft: String = "—",
     val savedUser: String = "",
+    val accounts: List<String> = emptyList(),
+    val warnMinutes: Int = 10,
     val hasCredentials: Boolean = false,
     val voice: Boolean = true,
     val activated: Boolean = false,
@@ -50,6 +52,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _state = MutableStateFlow(
         UiState(
             savedUser = prefs.credentials?.username.orEmpty(),
+            accounts = prefs.accounts.map { it.username },
+            warnMinutes = prefs.warnMinutes,
             hasCredentials = prefs.credentials != null,
             voice = prefs.voice,
             activated = prefs.activated,
@@ -114,11 +118,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun set(indicator: Indicator, detail: String) {
         val current = _state.value
-        _state.update { it.copy(indicator = indicator, detail = detail, pin = prefs.certPin) }
+        _state.update {
+            it.copy(
+                indicator = indicator, detail = detail, pin = prefs.certPin,
+                // el servicio puede haber cambiado de cuenta por su cuenta
+                savedUser = prefs.credentials?.username.orEmpty(),
+                accounts = prefs.accounts.map { a -> a.username },
+            )
+        }
+        trackSession(indicator)
         renderTime()
         if (current.indicator == indicator && current.detail == detail) return // sin repetir en el registro
         app.announcer.update(indicator)
         log("${indicator.label}: $detail")
+    }
+
+    // ---- duración de la sesión ----
+
+    private var connectedAt: Long? = null
+
+    /** Anota en el registro cuánto duró cada conexión. */
+    private fun trackSession(indicator: Indicator) {
+        val start = connectedAt
+        if (indicator == Indicator.CONNECTED) {
+            if (start == null) connectedAt = SystemClock.elapsedRealtime()
+        } else if (start != null) {
+            connectedAt = null
+            log("Conexión activa durante ${TimeFormat.format((SystemClock.elapsedRealtime() - start) / 1000)}")
+        }
     }
 
     // ---- tiempo restante ----
@@ -148,13 +175,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun save(username: String, password: String) {
         val user = username.trim().lowercase()
         // Contraseña en blanco = conservar la guardada del mismo usuario
-        val secret = password.ifEmpty { prefs.credentials?.takeIf { it.username == user }?.password.orEmpty() }
+        val secret = password.ifEmpty { prefs.accounts.firstOrNull { it.username == user }?.password.orEmpty() }
         if (!Regex("""[^@\s]+@nauta\.(com|co)\.cu""").matches(user) || secret.isEmpty()) {
             log("Revise el usuario (usuario@nauta.com.cu o @nauta.co.cu) y la contraseña")
             return
         }
         prefs.credentials = Credentials(user, secret)
-        _state.update { it.copy(savedUser = user, hasCredentials = true) }
+        _state.update {
+            it.copy(savedUser = user, hasCredentials = true, accounts = prefs.accounts.map { a -> a.username })
+        }
         log("Credenciales guardadas cifradas")
         ensureService()
         ConnectService.kick() // reintenta ya, también si estaba detenido por datos erróneos
@@ -165,8 +194,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         NautaService.cancel(app)
         ConnectService.stop(app)
         baseSeconds = null
-        _state.update { it.copy(savedUser = "", hasCredentials = false) }
-        log("Credenciales borradas")
+        _state.update { it.copy(savedUser = "", hasCredentials = false, accounts = emptyList()) }
+        log("Todas las cuentas borradas")
+    }
+
+    /** Cambia a otra cuenta guardada: cierra la sesión actual y conecta con la elegida. */
+    fun selectAccount(user: String) {
+        val index = prefs.accounts.indexOfFirst { it.username == user }
+        if (index < 0 || index == prefs.activeIndex) return
+        prefs.activeIndex = index
+        baseSeconds = null
+        _state.update { it.copy(savedUser = user) }
+        log("Cuenta en uso: $user")
+        viewModelScope.launch {
+            repository.logout()
+            prefs.manualOff = false
+            ensureService()
+            ConnectService.kick()
+        }
+    }
+
+    fun removeAccount(user: String) {
+        val activeName = prefs.credentials?.username
+        val rest = prefs.accounts.filter { it.username != user }
+        prefs.accounts = rest
+        if (rest.isEmpty()) {
+            NautaService.cancel(app)
+            ConnectService.stop(app)
+            baseSeconds = null
+        } else {
+            prefs.activeIndex = rest.indexOfFirst { it.username == activeName }.coerceAtLeast(0)
+            if (activeName == user) { baseSeconds = null; ConnectService.kick() }
+        }
+        _state.update {
+            it.copy(
+                savedUser = prefs.credentials?.username.orEmpty(),
+                hasCredentials = rest.isNotEmpty(),
+                accounts = rest.map { a -> a.username },
+            )
+        }
+        log("Cuenta quitada: $user")
+    }
+
+    fun setWarnMinutes(minutes: Int) {
+        prefs.warnMinutes = minutes
+        _state.update { it.copy(warnMinutes = minutes) }
     }
 
     fun activate(key: String) {
