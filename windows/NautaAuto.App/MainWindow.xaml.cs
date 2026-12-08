@@ -404,9 +404,9 @@ public partial class MainWindow : Window
         var password = PasswordBox.Password != ""
             ? PasswordBox.Password
             : _settings.Accounts.FirstOrDefault(a => a.User == user)?.Password ?? "";
-        if (!Regex.IsMatch(user, @"^[^@\s]+@nauta\.(com|co)\.cu$") || password == "")
+        if (!UsernameFormat.IsValid(user) || password == "")
         {
-            SetStatus("Error", "#FF5370", "Revise el usuario y la contraseña");
+            SetStatus("Error", "#FF5370", "Revise el usuario (@nauta.com.cu, @nauta.co.cu o @nautaplus) y la contraseña");
             return;
         }
         _settings.Upsert(user, password);
@@ -499,20 +499,24 @@ public partial class MainWindow : Window
         if (wasActive) Kick(true);
     }
 
+    private bool _loadingWarn;
+    private static readonly int[] WarnOptions = { 0, 5, 10, 15, 30 };
+
+    /// <summary>Llena la lista desplegable y marca la opción guardada.</summary>
     private void RefreshWarn()
     {
-        WarnPanel.Children.Clear();
-        foreach (var m in new[] { 0, 5, 10, 15, 30 })
-        {
-            var button = SmallButton(m == 0 ? "No" : m + " min", _settings.WarnMinutes == m, 58);
-            button.Click += (_, _) =>
-            {
-                _settings.WarnMinutes = m;
-                _settings.Save();
-                _lowTime.Reset();
-                RefreshWarn();
-            };
-            WarnPanel.Children.Add(button);
-        }
+        _loadingWarn = true;
+        WarnBox.Items.Clear();
+        foreach (var m in WarnOptions) WarnBox.Items.Add(m == 0 ? "Sin aviso" : m + " minutos");
+        WarnBox.SelectedIndex = Math.Max(0, Array.IndexOf(WarnOptions, _settings.WarnMinutes));
+        _loadingWarn = false;
+    }
+
+    private void Warn_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingWarn || WarnBox.SelectedIndex < 0) return;
+        _settings.WarnMinutes = WarnOptions[WarnBox.SelectedIndex];
+        _settings.Save();
+        _lowTime.Reset();
     }
 }

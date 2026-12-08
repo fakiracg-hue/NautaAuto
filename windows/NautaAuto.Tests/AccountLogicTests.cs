@@ -3,6 +3,16 @@ using Xunit;
 
 public class AccountLogicTests
 {
+    [Theory]
+    [InlineData("prueba@nauta.com.cu", true)]
+    [InlineData("prueba@nauta.co.cu", true)]
+    [InlineData("prueba@nautaplus", true)]
+    [InlineData("prueba@nauta", false)]
+    [InlineData("prueba@gmail.com", false)]
+    [InlineData("@nautaplus", false)]
+    [InlineData("pru eba@nautaplus", false)]
+    public void FormatoDeUsuario(string user, bool valido) => Assert.Equal(valido, UsernameFormat.IsValid(user));
+
     private static readonly string[] Names = { "a@nauta.com.cu", "b@nauta.com.cu", "c@nauta.com.cu" };
 
     [Fact]

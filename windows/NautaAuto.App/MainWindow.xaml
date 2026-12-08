@@ -51,7 +51,7 @@
                     <CheckBox x:Name="VoiceBox" Content="Avisos de voz y notificación" Click="Voice_Click" IsChecked="True" Margin="0,12,0,8" />
                     <CheckBox x:Name="StartupBox" Content="Iniciar con Windows" Click="Startup_Click" />
                     <TextBlock Text="Avisar cuando quede poco tiempo" Margin="0,16,0,4" FontWeight="SemiBold" />
-                    <StackPanel x:Name="WarnPanel" Orientation="Horizontal" />
+                    <ComboBox x:Name="WarnBox" Height="38" SelectionChanged="Warn_Changed" />
                     <TextBlock Text="Aviso con globo y voz, una sola vez por sesión." FontSize="12" Margin="0,4,0,0" Foreground="{StaticResource TextDim}" />
                     <TextBlock x:Name="AccountsTitle" Text="Cuentas guardadas" Margin="0,16,0,4" FontWeight="SemiBold" />
                     <StackPanel x:Name="AccountsPanel" />

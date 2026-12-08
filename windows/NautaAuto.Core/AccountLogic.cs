@@ -1,5 +1,14 @@
 namespace NautaAuto.Core;
 
+/// <summary>Formato de los usuarios de Nauta: usuario@nauta.com.cu, usuario@nauta.co.cu y usuario@nautaplus.</summary>
+public static class UsernameFormat
+{
+    private static readonly System.Text.RegularExpressions.Regex Valid =
+        new(@"^[^@\s]+@(nauta\.(com|co)\.cu|nautaplus(\.(com|co)\.cu|\.cu)?)$");
+
+    public static bool IsValid(string user) => Valid.IsMatch(user);
+}
+
 /// <summary>Elige la siguiente cuenta a probar cuando la actual se queda sin tiempo o saldo.</summary>
 public static class AccountRotation
 {
