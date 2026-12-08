@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,12 +68,7 @@ fun NautaAutoApp(vm: MainViewModel) {
                         }
                         Switch(checked = state.voice, onCheckedChange = vm::setVoice, colors = jSwitchColors())
                     }
-                    Text("Avisar cuando quede poco tiempo", style = MaterialTheme.typography.titleMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0, 5, 10, 15, 30).forEach { m ->
-                            JChip(if (m == 0) "No" else "$m min", state.warnMinutes == m, { vm.setWarnMinutes(m) })
-                        }
-                    }
+                    WarnDropdown(state.warnMinutes, vm::setWarnMinutes)
                     Text(
                         "Avisa con notificación y voz, una sola vez por sesión.",
                         style = MaterialTheme.typography.bodySmall, color = TextDim,
@@ -86,6 +82,32 @@ fun NautaAutoApp(vm: MainViewModel) {
             }
             item { EventLog(state.log, Modifier.staggerIn(3)) }
             item { AboutCard(Modifier.staggerIn(4)) }
+        }
+    }
+}
+
+/** Lista desplegable para elegir cuándo avisar de que queda poco tiempo. */
+@Composable
+private fun WarnDropdown(minutes: Int, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    fun label(m: Int) = if (m == 0) "Sin aviso" else "$m minutos"
+    Box {
+        OutlinedTextField(
+            value = label(minutes), onValueChange = {}, readOnly = true, singleLine = true,
+            label = { Text("Avisar cuando quede poco tiempo") },
+            trailingIcon = { Text("▾", color = JCyan, modifier = Modifier.padding(end = 12.dp)) },
+            colors = jFieldColors(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // capa transparente: un toque en cualquier parte del campo abre la lista
+        Box(Modifier.matchParentSize().clickable { open = true })
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(0, 5, 10, 15, 30).forEach { m ->
+                DropdownMenuItem(
+                    text = { Text(label(m), color = if (m == minutes) JCyan else TextMain) },
+                    onClick = { onSelect(m); open = false },
+                )
+            }
         }
     }
 }
@@ -174,7 +196,7 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
         OutlinedTextField(
             user, { user = it },
             label = { Text("Usuario Nauta") },
-            placeholder = { Text("usuario@nauta.com.cu") },
+            placeholder = { Text("usuario@nauta.com.cu o usuario@nautaplus") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
             colors = jFieldColors(),

@@ -1,5 +1,12 @@
 package cu.nauta.auto
 
+/** Formato de los usuarios de Nauta: usuario@nauta.com.cu, usuario@nauta.co.cu y usuario@nautaplus. */
+object UsernameFormat {
+    private val valid = Regex("""^[^@\s]+@(nauta\.(com|co)\.cu|nautaplus(\.(com|co)\.cu|\.cu)?)$""")
+
+    fun isValid(user: String): Boolean = valid.matches(user)
+}
+
 /** Elige la siguiente cuenta a probar cuando la actual se queda sin tiempo o saldo. */
 object AccountRotation {
     /** Índice de la siguiente cuenta que aún no ha fallado, o null si ya fallaron todas. */

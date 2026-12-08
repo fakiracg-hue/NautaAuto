@@ -43,4 +43,14 @@ class AccountLogicTest {
         assertFalse(logic.check(10, 0))
         assertFalse(logic.check(null, 10))
     }
+
+    @Test fun usernameFormats() {
+        assertTrue(UsernameFormat.isValid("prueba@nauta.com.cu"))
+        assertTrue(UsernameFormat.isValid("prueba@nauta.co.cu"))
+        assertTrue(UsernameFormat.isValid("prueba@nautaplus"))
+        assertFalse(UsernameFormat.isValid("prueba@nauta"))
+        assertFalse(UsernameFormat.isValid("prueba@gmail.com"))
+        assertFalse(UsernameFormat.isValid("@nautaplus"))
+        assertFalse(UsernameFormat.isValid("pru eba@nautaplus"))
+    }
 }

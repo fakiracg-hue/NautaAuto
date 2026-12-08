@@ -176,8 +176,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val user = username.trim().lowercase()
         // Contraseña en blanco = conservar la guardada del mismo usuario
         val secret = password.ifEmpty { prefs.accounts.firstOrNull { it.username == user }?.password.orEmpty() }
-        if (!Regex("""[^@\s]+@nauta\.(com|co)\.cu""").matches(user) || secret.isEmpty()) {
-            log("Revise el usuario (usuario@nauta.com.cu o @nauta.co.cu) y la contraseña")
+        if (!UsernameFormat.isValid(user) || secret.isEmpty()) {
+            log("Revise el usuario (usuario@nauta.com.cu, @nauta.co.cu o @nautaplus) y la contraseña")
             return
         }
         prefs.credentials = Credentials(user, secret)
