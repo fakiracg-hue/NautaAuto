@@ -19,6 +19,16 @@ targets:
       properties:
         CFBundleDisplayName: NautaAuto
         UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLName: cu.nauta.auto
+            CFBundleURLSchemes: [nautaauto]
+        UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: cu.nauta.auto.connect
+            UIApplicationShortcutItemTitle: Conectar
+            UIApplicationShortcutItemIconSymbolName: bolt.fill
+          - UIApplicationShortcutItemType: cu.nauta.auto.disconnect
+            UIApplicationShortcutItemTitle: Desconectar
+            UIApplicationShortcutItemIconSymbolName: wifi.slash
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSAppTransportSecurity:
           NSExceptionDomains:

@@ -26,6 +26,11 @@ enum Keychain {
     }
 }
 
+struct Account: Codable, Equatable {
+    let user: String
+    let password: String
+}
+
 final class Store {
     private let defaults = UserDefaults.standard
 
@@ -37,6 +42,62 @@ final class Store {
         get { Keychain.get("pass") ?? "" }
         set { Keychain.set("pass", newValue.isEmpty ? nil : newValue) }
     }
+    /// Todas las cuentas guardadas (en el llavero). Lee también el formato antiguo de una sola cuenta.
+    var accounts: [Account] {
+        get {
+            if let json = Keychain.get("accounts"),
+               let list = try? JSONDecoder().decode([Account].self, from: Data(json.utf8)) { return list }
+            let u = Keychain.get("user") ?? ""
+            let p = Keychain.get("pass") ?? ""
+            return (u.isEmpty || p.isEmpty) ? [] : [Account(user: u, password: p)]
+        }
+        set {
+            let text = newValue.isEmpty ? nil : (try? JSONEncoder().encode(newValue)).flatMap { String(data: $0, encoding: .utf8) }
+            Keychain.set("accounts", text)
+        }
+    }
+
+    /// Deja como activa la cuenta de esa posición (user y password reflejan la activa).
+    func setActive(_ index: Int?) {
+        let list = accounts
+        if let i = index, list.indices.contains(i) {
+            user = list[i].user
+            password = list[i].password
+        } else {
+            user = ""
+            password = ""
+        }
+    }
+
+    /// Agrega o actualiza una cuenta y la deja como la activa.
+    func upsert(user u: String, password p: String) {
+        var list = accounts
+        if let i = list.firstIndex(where: { $0.user == u }) { list[i] = Account(user: u, password: p) }
+        else { list.append(Account(user: u, password: p)) }
+        accounts = list
+        user = u
+        password = p
+    }
+
+    func remove(user u: String) {
+        let activeUser = user
+        let list = accounts.filter { $0.user != u }
+        accounts = list
+        setActive(max(0, list.firstIndex(where: { $0.user == activeUser }) ?? 0))
+    }
+
+    func clearAccounts() {
+        accounts = []
+        user = ""
+        password = ""
+    }
+
+    /// Minutos restantes a partir de los cuales se avisa (0 = sin aviso).
+    var warnMinutes: Int {
+        get { defaults.object(forKey: "warnMin") as? Int ?? 10 }
+        set { defaults.set(newValue, forKey: "warnMin") }
+    }
+
     var certPin: String? {
         get { Keychain.get("pin") }
         set { Keychain.set("pin", newValue) }

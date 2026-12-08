@@ -82,6 +82,30 @@ private struct OutlineButtonStyle: ButtonStyle {
     }
 }
 
+/// Opción seleccionable en forma de pastilla.
+private struct JChip: View {
+    let text: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(text)
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(selected ? .white : jCyan)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    ZStack {
+                        if selected { LinearGradient(colors: [jBlue, jPurple], startPoint: .leading, endPoint: .trailing) }
+                        else { Color.white.opacity(0.07) }
+                    })
+                .cornerRadius(12)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(jCyan.opacity(selected ? 0 : 0.4), lineWidth: 1))
+        }
+    }
+}
+
 /// Sacudida horizontal para señalar un error.
 private struct Shake: GeometryEffect {
     var shakes: CGFloat
@@ -289,9 +313,35 @@ struct HomeView: View {
                 get: { model.voice }, set: { model.setVoice($0) }))
                 .toggleStyle(SwitchToggleStyle(tint: jPurple))
                 .foregroundColor(textMain)
+            Text("Avisar cuando quede poco tiempo").font(.headline).foregroundColor(textMain)
+            HStack(spacing: 8) {
+                ForEach([0, 5, 10, 15, 30], id: \.self) { m in
+                    JChip(text: m == 0 ? "No" : "\(m) min", selected: model.warnMinutes == m) { model.setWarnMinutes(m) }
+                }
+            }
+            Text("Aviso con notificación y voz, una sola vez por sesión.").font(.caption).foregroundColor(textDim)
             Button(editing ? "Ocultar ajustes" : "Ajustes de la cuenta") { withAnimation { editing.toggle() } }
                 .foregroundColor(jCyan)
             if editing {
+                if !model.accounts.isEmpty {
+                    Text("Cuentas guardadas").font(.headline).foregroundColor(textMain)
+                    ForEach(model.accounts, id: \.self) { name in
+                        HStack {
+                            Text(name).lineLimit(1).foregroundColor(name == model.savedUser ? jCyan : textMain)
+                            Spacer()
+                            if name == model.savedUser {
+                                Text("En uso").font(.caption).foregroundColor(stateOk)
+                            } else {
+                                Button("Usar") { model.selectAccount(name) }.foregroundColor(jCyan)
+                            }
+                            Button("Quitar") { model.removeAccount(name) }.foregroundColor(stateErr)
+                        }
+                    }
+                    Text("Si una cuenta se queda sin tiempo o saldo, la app pasa sola a la siguiente.")
+                        .font(.caption).foregroundColor(textDim)
+                }
+                Text(model.accounts.isEmpty ? "Cuenta Nauta" : "Agregar o actualizar una cuenta")
+                    .font(.headline).foregroundColor(textMain)
                 TextField("usuario@nauta.com.cu", text: $user)
                     .modifier(JField())
                     .keyboardType(.emailAddress)
@@ -299,9 +349,9 @@ struct HomeView: View {
                     .disableAutocorrection(true)
                 SecureField(model.hasCredentials ? "Contraseña (en blanco conserva la guardada)" : "Contraseña", text: $password)
                     .modifier(JField())
-                Button("Guardar") { model.save(user: user, password: password); password = ""; editing = false }
+                Button("Guardar cuenta") { model.save(user: user, password: password); password = ""; editing = false }
                     .buttonStyle(GradientButtonStyle())
-                Button("Borrar credenciales") { model.forget(); user = ""; password = "" }
+                Button("Borrar todas las cuentas") { model.forget(); user = ""; password = "" }
                     .buttonStyle(OutlineButtonStyle(tint: stateErr))
             }
             Text(model.certInfo).font(.caption).foregroundColor(textDim)

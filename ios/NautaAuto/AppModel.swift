@@ -27,6 +27,8 @@ final class AppModel: ObservableObject {
     @Published var savedUser: String
     @Published var hasCredentials: Bool
     @Published var certInfo = ""
+    @Published var accounts: [String]
+    @Published var warnMinutes: Int
 
     private let store: Store
     private let client: NautaClient
@@ -39,6 +41,13 @@ final class AppModel: ObservableObject {
     private var blocked = false
     private var wakeFlag = false
     private var started = false
+
+    // Varias cuentas y aviso de poco tiempo
+    private var failedAccounts = Set<String>()
+    private let lowTime = LowTimeLogic()
+    private var lastLeft: Int?
+    private var skipSleep = false
+    private var connectedAt: Date?
 
     // Contador local del tiempo restante: se resincroniza con el portal, pero avanza cada segundo
     private var baseSeconds: Int?
@@ -53,6 +62,8 @@ final class AppModel: ObservableObject {
         voice = s.voice
         savedUser = s.user
         hasCredentials = !s.user.isEmpty && !s.password.isEmpty
+        accounts = s.accounts.map { $0.user }
+        warnMinutes = s.warnMinutes
         certInfo = Self.certText(s.certPin)
         client.onPinChanged = { [weak self] renewed in
             Task { @MainActor in
@@ -99,6 +110,13 @@ final class AppModel: ObservableObject {
         detail = d
         renderTime()
         guard changed else { return } // sin repetir en el registro
+        // Anota cuánto duró cada conexión
+        if i == .connected {
+            if connectedAt == nil { connectedAt = Date() }
+        } else if let since = connectedAt {
+            connectedAt = nil
+            addLog("Conexión activa durante \(TimeFormat.format(Int(Date().timeIntervalSince(since))))")
+        }
         addLog("\(i.rawValue): \(d)")
         if let phrase = announcer.next(i.conn), voice { speaker.announce(phrase) }
     }
@@ -141,26 +159,86 @@ final class AppModel: ObservableObject {
 
     func save(user: String, password: String) {
         let u = user.trimmingCharacters(in: .whitespaces).lowercased()
-        let secret = password.isEmpty && u == store.user ? store.password : password
+        let secret = password.isEmpty ? (store.accounts.first(where: { $0.user == u })?.password ?? "") : password
         guard u.range(of: "^[^@\\s]+@nauta\\.(com|co)\\.cu$", options: .regularExpression) != nil, !secret.isEmpty else {
             addLog("Revise el usuario (usuario@nauta.com.cu) y la contraseña")
             return
         }
-        store.user = u
-        store.password = secret
+        store.upsert(user: u, password: secret)
         savedUser = u
         hasCredentials = true
-        addLog("Credenciales guardadas en el llavero")
+        accounts = store.accounts.map { $0.user }
+        addLog("Cuenta guardada en el llavero")
         kick(clearBlock: true) // reintenta ya, también si estaba detenido por datos erróneos
     }
 
     func forget() {
-        store.user = ""
-        store.password = ""
+        store.clearAccounts()
         savedUser = ""
         hasCredentials = false
+        accounts = []
         baseSeconds = nil
-        addLog("Credenciales borradas")
+        addLog("Todas las cuentas borradas")
+    }
+
+    /// Cambia a otra cuenta guardada: cierra la sesión actual y conecta con la elegida.
+    func selectAccount(_ user: String) {
+        guard let index = store.accounts.firstIndex(where: { $0.user == user }), user != store.user else { return }
+        store.setActive(index)
+        store.manualOff = false
+        savedUser = user
+        baseSeconds = nil
+        addLog("Cuenta en uso: \(user)")
+        Task {
+            _ = await client.logout()
+            store.session = client.session
+            kick(clearBlock: true)
+        }
+    }
+
+    func removeAccount(_ user: String) {
+        let wasActive = user == store.user
+        store.remove(user: user)
+        accounts = store.accounts.map { $0.user }
+        savedUser = store.user
+        hasCredentials = !store.user.isEmpty && !store.password.isEmpty
+        addLog("Cuenta quitada: \(user)")
+        if wasActive { baseSeconds = nil; kick(clearBlock: true) }
+    }
+
+    func setWarnMinutes(_ minutes: Int) {
+        warnMinutes = minutes
+        store.warnMinutes = minutes
+        lowTime.reset()
+    }
+
+    // MARK: acceso rápido (atajos del icono y esquema nautaauto://)
+
+    func handleQuick(_ type: String) {
+        switch type {
+        case "cu.nauta.auto.connect": quickConnect()
+        case "cu.nauta.auto.disconnect": quickDisconnect()
+        default: break
+        }
+    }
+
+    func handleURL(_ url: URL) {
+        guard url.scheme == "nautaauto" else { return }
+        switch url.host {
+        case "connect": quickConnect()
+        case "disconnect": quickDisconnect()
+        default: break
+        }
+    }
+
+    private func quickConnect() {
+        guard activated, hasCredentials else { return }
+        connect()
+    }
+
+    private func quickDisconnect() {
+        guard activated else { return }
+        disconnect()
     }
 
     func setVoice(_ on: Bool) {
@@ -237,10 +315,16 @@ final class AppModel: ObservableObject {
                     continue
                 }
                 let (connected, retry) = await attempt()
+                if skipSleep { skipSleep = false; failures = 0; continue } // se cambió de cuenta: probar ya
                 // Insistir con datos erróneos (clave, saldo, bloqueo) puede bloquear la cuenta
                 if !retry { blocked = true }
                 failures = connected ? 0 : failures + 1
-                await sleep(Portal.retryDelay(failures))
+                var wait = Portal.retryDelay(failures)
+                // Para no pasarse del umbral del aviso de poco tiempo
+                if connected, let left = lastLeft, warnMinutes > 0, left > warnMinutes * 60 {
+                    wait = min(wait, TimeInterval(left - warnMinutes * 60 + 1))
+                }
+                await sleep(max(wait, 1))
             }
         }
     }
@@ -250,7 +334,9 @@ final class AppModel: ObservableObject {
         switch await client.check() {
         case .online:
             set(.connected, "Hay Internet")
-            if let t = await client.timeLeft() { syncTime(t, force: false) }
+            let t = await client.timeLeft()
+            if let t = t { syncTime(t, force: false) }
+            afterConnected(t)
             return (true, true)
         case .unreachable:
             set(.error, "Sin red Wi-Fi o el portal no responde")
@@ -264,9 +350,40 @@ final class AppModel: ObservableObject {
         if result.ok {
             set(.connected, result.message)
             if let t = result.timeLeft { syncTime(t, force: true) }
+            afterConnected(result.timeLeft)
         } else {
+            lastLeft = nil
+            lowTime.reset()
             set(.error, result.message)
+            if !result.retryable && trySwitchAccount() { return (false, true) }
         }
         return (result.ok, result.retryable)
+    }
+
+    /// Con la conexión lograda: vuelve a armar el cambio de cuenta y avisa si queda poco tiempo.
+    private func afterConnected(_ time: String?) {
+        failedAccounts.removeAll()
+        lastLeft = time.flatMap { TimeFormat.parse($0) }
+        if lowTime.check(leftSeconds: lastLeft, thresholdMinutes: warnMinutes), let left = lastLeft {
+            let m = (left + 59) / 60
+            let text = "Quedan \(m) \(m == 1 ? "minuto" : "minutos") de conexión"
+            addLog(text)
+            if voice { speaker.announce(text) }
+        }
+    }
+
+    /// La cuenta en uso no sirve (sin tiempo, saldo o clave): pasa a la siguiente si hay otra.
+    private func trySwitchAccount() -> Bool {
+        failedAccounts.insert(store.user)
+        let names = store.accounts.map { $0.user }
+        let active = names.firstIndex(of: store.user) ?? 0
+        guard let next = AccountRotation.nextIndex(names: names, active: active, failed: failedAccounts) else { return false }
+        let old = store.user
+        store.setActive(next)
+        savedUser = store.user
+        set(.connecting, "Cambiando a la cuenta \(store.user)")
+        if voice { speaker.announce("Cuenta \(old) sin servicio; cambiando a \(store.user)") }
+        skipSleep = true
+        return true
     }
 }
