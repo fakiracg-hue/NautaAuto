@@ -56,6 +56,11 @@ object ApnConfig {
         "bearer:i:0", // sin especificar
     ).joinToString(" ", prefix = "content insert --uri content://telephony/carriers ") { "--bind $it" }
 
+    /** Lista los APN llamados nauta (sin distinguir mayúsculas) usando la identidad de shell. */
+    const val QUERY_COMMAND =
+        "content query --uri content://telephony/carriers --projection _id:name:apn:numeric " +
+            "--where \"name LIKE 'nauta' OR apn LIKE 'nauta'\""
+
     const val QUERY_ID_COMMAND =
         "content query --uri content://telephony/carriers --projection _id --where \"name='NAUTA'\""
 
@@ -76,4 +81,22 @@ data class SimInfo(val operator: String, val name: String, val extra: String = "
     val present get() = operator.isNotEmpty()
     /** MCC 368 + MNC 01 = ETECSA (Cuba). */
     val isEtecsa get() = operator == ApnConfig.NUMERIC
+}
+
+/** Interpreta la salida de `content query`. */
+object ApnParser {
+    private val row = Regex("""_id=(\d+),\s*name=([^,]*),\s*apn=([^,]*)(?:,\s*numeric=(.*))?""")
+
+    fun parse(out: String): List<ApnEntry> = out.lineSequence()
+        .filter { it.startsWith("Row:") }
+        .mapNotNull { line ->
+            row.find(line)?.let { m ->
+                ApnEntry(m.groupValues[1].toLong(), m.groupValues[2].trim(), m.groupValues[3].trim(), m.groupValues[4].trim())
+            }
+        }
+        .filter { ApnMatcher.isNauta(it.name, it.apn) }
+        .toList()
+
+    /** La consulta funcionó (con o sin resultados), no fue rechazada por permisos. */
+    fun isQueryOk(out: String): Boolean = out.contains("Row:") || out.contains("No result found")
 }

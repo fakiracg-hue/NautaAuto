@@ -37,6 +37,28 @@ A90091921D@
 | Portadora | Sin especificar |
 | MVNO tipo / valor | Ninguno / No definido |
 
+## Automatización sin root con Shizuku
+
+[Shizuku](https://github.com/RikkaApps/Shizuku) deja que una app ejecute comandos con la identidad de `shell` (uid 2000) sin necesidad de root. JCell APN la usa para insertar el APN NAUTA en la base de datos de APN.
+
+**Requisitos:** Android 6.0 o superior, la app Shizuku instalada (`moe.shizuku.privileged.api`) e iniciada (depuración inalámbrica o ADB) y el permiso concedido a JCell APN.
+
+**Flujo en la app**
+
+| Estado de Shizuku | Qué muestra JCell APN |
+|---|---|
+| Android 5.x | Se oculta; solo configuración manual |
+| No instalado | Diálogo explicativo con enlaces a Google Play y al APK |
+| Instalado, no iniciado | Botón «Abrir Shizuku» |
+| Activo sin permiso | Botón «Autorizar JCell APN» (`Shizuku.requestPermission()`) |
+| Activo y autorizado | Botón destacado **Creación Automática (requiere Shizuku)** |
+
+La creación automática inserta el APN con `content insert --uri content://telephony/carriers ...`, lo verifica con `content query` y lo deja como preferido. Si el sistema lo rechaza, la app lo indica y queda disponible la **Configuración Manual** (abre los ajustes de APN y la guía).
+
+> Algunas versiones de Android o ROM restringen la escritura de APN incluso para `shell`. En ese caso la comprobación posterior detecta que el APN no se creó y no muestra un falso éxito.
+
+Archivos: `ShizukuManager.kt` (estado, permiso, conexión), `UserService.kt` + `IUserService.aidl` (servicio que corre con Shizuku), `ApnInstaller` en `RootShell.kt` (alta común para root y Shizuku), `ApnParser` en `ApnConfig.kt`.
+
 ## Por qué Android no deja crear el APN directamente
 
 Desde Android 4.2 escribir en la tabla de APN exige el permiso `WRITE_APN_SETTINGS`, que **solo se concede a apps del sistema**. En una instalación normal queda denegado. La app lo resuelve así:

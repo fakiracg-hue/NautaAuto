@@ -33,24 +33,32 @@ object RootShell {
     suspend fun isAvailable(): Boolean = run("id")?.out?.contains("uid=0") == true
 }
 
-/** Alta del APN NAUTA con root. */
-object RootInstaller {
+/** Alta del APN NAUTA con cualquier ejecutor de comandos con permisos (root o Shizuku). */
+object ApnInstaller {
     sealed interface Outcome {
         data class Done(val id: Long?) : Outcome
         data class Failed(val reason: String) : Outcome
     }
 
-    suspend fun install(): Outcome {
-        val insert = RootShell.run(ApnConfig.insertCommand())
-            ?: return Outcome.Failed("No se pudo ejecutar su")
+    suspend fun install(run: suspend (String) -> RootShell.Result?): Outcome {
+        // Si ya existe no se duplica
+        val existing = ApnParser.parse(run(ApnConfig.QUERY_COMMAND)?.out.orEmpty())
+        if (existing.isNotEmpty()) return Outcome.Done(existing.last().id)
+
+        val insert = run(ApnConfig.insertCommand())
+            ?: return Outcome.Failed("No se pudo ejecutar el comando")
         val text = insert.out + insert.err
-        if (insert.code != 0 || text.contains("Exception", true) || text.contains("Error", true)) {
+        if (insert.code != 0 || listOf("Exception", "Error", "denied", "Denial").any { text.contains(it, true) }) {
             return Outcome.Failed("El sistema rechazó el comando: ${text.trim().take(160)}")
         }
-        val id = Regex("_id=(\\d+)").findAll(RootShell.run(ApnConfig.QUERY_ID_COMMAND)?.out.orEmpty())
-            .lastOrNull()?.groupValues?.get(1)?.toLongOrNull()
+        val id = ApnParser.parse(run(ApnConfig.QUERY_COMMAND)?.out.orEmpty()).lastOrNull()?.id
         // Dejarlo como APN preferido (mejor esfuerzo; en teléfonos con dos SIM puede no aplicarse)
-        if (id != null) RootShell.run(ApnConfig.setPreferredCommand(id))
+        if (id != null) run(ApnConfig.setPreferredCommand(id))
         return Outcome.Done(id)
     }
+}
+
+/** Alta del APN NAUTA con root. */
+object RootInstaller {
+    suspend fun install(): ApnInstaller.Outcome = ApnInstaller.install { RootShell.run(it) }
 }

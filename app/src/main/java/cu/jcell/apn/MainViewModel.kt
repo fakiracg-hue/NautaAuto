@@ -17,6 +17,8 @@ data class UiState(
     val sim: SimInfo? = null,
     val root: Boolean? = null,
     val preferred: Boolean? = null,
+    val shizuku: ShizukuManager.State = ShizukuManager.State.NOT_INSTALLED,
+    val shizukuNote: String = "",
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,9 +31,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun start() {
         if (started) return
         started = true
+        refreshShizuku()
         viewModelScope.launch {
             check()
             if (_state.value.phase == Phase.ABSENT) configure()
+        }
+    }
+
+    // ---- Shizuku ----
+
+    fun refreshShizuku() {
+        _state.update { it.copy(shizuku = ShizukuManager.state(app), shizukuNote = "") }
+    }
+
+    fun requestShizukuPermission() {
+        if (!ShizukuManager.requestPermission()) {
+            _state.update {
+                it.copy(shizukuNote = "Autoriza a JCell APN desde la app Shizuku › Aplicaciones autorizadas.")
+            }
+        }
+    }
+
+    /** "Creación Automática": inserta el APN con los permisos de Shizuku, sin root y sin teclear nada. */
+    fun configureWithShizuku() {
+        viewModelScope.launch {
+            if (ShizukuManager.state(app) != ShizukuManager.State.READY) {
+                refreshShizuku()
+                return@launch
+            }
+            _state.update { it.copy(phase = Phase.CONFIGURING, detail = "", shizukuNote = "") }
+            when (val outcome = ApnInstaller.install { ShizukuManager.exec(app, it) }) {
+                is ApnInstaller.Outcome.Failed -> _state.update {
+                    it.copy(phase = Phase.FAILED, detail = outcome.reason + ". Usa la configuración manual.")
+                }
+                is ApnInstaller.Outcome.Done -> {
+                    delay(500)
+                    val result = ShizukuManager.exec(app, ApnConfig.QUERY_COMMAND)
+                    val verified = result != null && ApnParser.parse(result.out).isNotEmpty()
+                    _state.update {
+                        if (verified) it.copy(phase = Phase.SUCCESS)
+                        else it.copy(phase = Phase.FAILED, detail = "El comando terminó pero el APN no aparece. Usa la configuración manual.")
+                    }
+                }
+            }
         }
     }
 
@@ -55,7 +97,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
-            is ReadResult.Unreadable -> _state.update { it.copy(phase = Phase.UNREADABLE, sim = sim, detail = result.reason) }
+            is ReadResult.Unreadable -> {
+                // La app no puede leer los APN; con Shizuku se consulta con la identidad de shell
+                val viaShizuku = if (ShizukuManager.state(app) == ShizukuManager.State.READY) {
+                    ShizukuManager.exec(app, ApnConfig.QUERY_COMMAND)?.takeIf { ApnParser.isQueryOk(it.out) }
+                } else null
+                if (viaShizuku != null) {
+                    val found = ApnParser.parse(viaShizuku.out).isNotEmpty()
+                    _state.update {
+                        it.copy(phase = if (found) Phase.PRESENT else Phase.ABSENT, sim = sim, preferred = null, detail = "")
+                    }
+                } else {
+                    _state.update { it.copy(phase = Phase.UNREADABLE, sim = sim, detail = result.reason) }
+                }
+            }
         }
     }
 
@@ -70,8 +125,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             when (val outcome = RootInstaller.install()) {
-                is RootInstaller.Outcome.Failed -> _state.update { it.copy(phase = Phase.FAILED, detail = outcome.reason) }
-                is RootInstaller.Outcome.Done -> {
+                is ApnInstaller.Outcome.Failed -> _state.update { it.copy(phase = Phase.FAILED, detail = outcome.reason) }
+                is ApnInstaller.Outcome.Done -> {
                     delay(500)
                     val verified = (ApnReader.read(app) as? ReadResult.Ok)?.entries?.isNotEmpty() == true
                     _state.update {

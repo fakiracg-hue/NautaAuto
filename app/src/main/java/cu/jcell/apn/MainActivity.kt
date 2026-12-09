@@ -1,11 +1,13 @@
 package cu.jcell.apn
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityOptionsCompat
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,6 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private val vm: MainViewModel by viewModels()
     private var resumedOnce = false
+    private var shizukuListener: AutoCloseable? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +50,17 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, GuideActivity::class.java), options.toBundle())
         }
 
+        b.btnShizuku.setOnClickListener {
+            when (vm.state.value.shizuku) {
+                ShizukuManager.State.NOT_INSTALLED -> showShizukuDialog()
+                ShizukuManager.State.NOT_RUNNING -> openShizuku()
+                ShizukuManager.State.NO_PERMISSION -> vm.requestShizukuPermission()
+                ShizukuManager.State.READY -> vm.configureWithShizuku()
+                ShizukuManager.State.UNSUPPORTED -> Unit
+            }
+        }
+        shizukuListener = ShizukuManager.register { runOnUiThread { vm.refreshShizuku() } }
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { vm.state.collect(::render) }
         }
@@ -55,6 +69,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (::b.isInitialized) vm.refreshShizuku()
         // Al volver de la guía, comprobar si el APN ya existe
         if (resumedOnce && ::b.isInitialized) {
             when (vm.state.value.phase) {
@@ -63,6 +78,35 @@ class MainActivity : AppCompatActivity() {
             }
         }
         resumedOnce = true
+    }
+
+    override fun onDestroy() {
+        shizukuListener?.close()
+        super.onDestroy()
+    }
+
+    private fun openShizuku() {
+        val intent = packageManager.getLaunchIntentForPackage(ShizukuManager.PACKAGE)
+        if (intent != null) startActivity(intent) else showShizukuDialog()
+    }
+
+    private fun open(url: String): Boolean = try {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        true
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun showShizukuDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.shizuku_dialog_title)
+            .setMessage(R.string.shizuku_dialog_msg)
+            .setPositiveButton(R.string.shizuku_play) { _, _ ->
+                if (!open(ShizukuManager.MARKET_URL)) open(ShizukuManager.PLAY_URL)
+            }
+            .setNeutralButton(R.string.shizuku_apk) { _, _ -> open(ShizukuManager.APK_URL) }
+            .setNegativeButton(R.string.shizuku_cancel, null)
+            .show()
     }
 
     private fun render(s: UiState) {
@@ -112,6 +156,31 @@ class MainActivity : AppCompatActivity() {
                 else -> getString(R.string.sim_format, sim.name.ifEmpty { "ETECSA" }, sim.operator)
             }
         }
+
+        // Tarjeta Shizuku
+        val sz = s.shizuku
+        b.cardShizuku.visibility = if (sz == ShizukuManager.State.UNSUPPORTED) View.GONE else View.VISIBLE
+        val note = if (s.shizukuNote.isNotEmpty()) "\n" + s.shizukuNote else ""
+        b.tvShizukuDetail.text = getString(
+            when (sz) {
+                ShizukuManager.State.UNSUPPORTED -> R.string.shizuku_unsupported
+                ShizukuManager.State.NOT_INSTALLED -> R.string.shizuku_not_installed
+                ShizukuManager.State.NOT_RUNNING -> R.string.shizuku_not_running
+                ShizukuManager.State.NO_PERMISSION -> R.string.shizuku_no_permission
+                ShizukuManager.State.READY -> R.string.shizuku_ready
+            },
+        ) + note
+        b.btnShizuku.setText(
+            when (sz) {
+                ShizukuManager.State.NOT_INSTALLED, ShizukuManager.State.UNSUPPORTED -> R.string.btn_shizuku_install
+                ShizukuManager.State.NOT_RUNNING -> R.string.btn_shizuku_open
+                ShizukuManager.State.NO_PERMISSION -> R.string.btn_shizuku_grant
+                ShizukuManager.State.READY -> R.string.btn_shizuku_auto
+            },
+        )
+        val shizukuBusy = s.phase == Phase.CHECKING || s.phase == Phase.CONFIGURING
+        b.btnShizuku.isEnabled = !shizukuBusy
+        b.btnShizuku.alpha = if (shizukuBusy) 0.5f else 1f
 
         // Botones
         val busy = s.phase == Phase.CHECKING || s.phase == Phase.CONFIGURING

@@ -43,4 +43,19 @@
     <string name="guide_params">Valores del APN</string>
     <string name="copy">Copiar</string>
     <string name="copied">«%s» copiado</string>
+    <string name="shizuku_title">Automatización sin root · Shizuku</string>
+    <string name="shizuku_unsupported">Shizuku necesita Android 6.0 o superior. Usa la configuración manual.</string>
+    <string name="shizuku_not_installed">Shizuku permite crear el APN automáticamente, sin root. Instálalo para activar esta opción.</string>
+    <string name="shizuku_not_running">Shizuku está instalado pero no está iniciado. Ábrelo y toca «Iniciar» (depuración inalámbrica o ADB).</string>
+    <string name="shizuku_no_permission">Shizuku está activo. Autoriza a JCell APN para continuar.</string>
+    <string name="shizuku_ready">Shizuku activo y autorizado. El APN NAUTA se creará sin intervención.</string>
+    <string name="btn_shizuku_install">Instalar Shizuku</string>
+    <string name="btn_shizuku_open">Abrir Shizuku</string>
+    <string name="btn_shizuku_grant">Autorizar JCell APN</string>
+    <string name="btn_shizuku_auto">Creación Automática (requiere Shizuku)</string>
+    <string name="shizuku_dialog_title">¿Qué es Shizuku?</string>
+    <string name="shizuku_dialog_msg">Shizuku es una aplicación gratuita y de código abierto que permite a otras apps ejecutar acciones de sistema sin root, una vez que la inicias con la depuración inalámbrica o por ADB.\n\nCon ella, JCell APN crea el APN NAUTA automáticamente. Si no quieres usarla, puedes seguir con la configuración manual.</string>
+    <string name="shizuku_play">Google Play</string>
+    <string name="shizuku_apk">Descargar APK</string>
+    <string name="shizuku_cancel">Ahora no</string>
 </resources>
