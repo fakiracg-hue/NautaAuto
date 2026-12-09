@@ -168,17 +168,20 @@ struct ActivationView: View {
                     Image("logo_mark").resizable().scaledToFit().frame(width: 150, height: 150).staggerIn(0)
                     Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(textMain).staggerIn(1)
                     Text("ACTIVACIÓN").font(.subheadline.weight(.semibold)).tracking(4).foregroundColor(jCyan).staggerIn(2)
-                    Text("Introduzca la clave de activación que le entregó JCell.")
+                    Text("Envíe este ID de dispositivo a JCell para recibir su código de activación.")
                         .multilineTextAlignment(.center).foregroundColor(textDim)
                         .padding(.top, 12).staggerIn(3)
-                    TextField("Clave de activación", text: $key)
+                    Text(model.deviceId).font(.title2.weight(.semibold)).foregroundColor(jCyan).staggerIn(3)
+                    Button("Copiar ID") { UIPasteboard.general.string = model.deviceId }
+                        .font(.footnote).foregroundColor(textDim)
+                    TextField("Código de activación", text: $key)
                         .modifier(JField())
                         .autocapitalization(.allCharacters)
                         .disableAutocorrection(true)
                         .modifier(Shake(shakes: attempts))
                         .staggerIn(4)
                     if model.activationError {
-                        Text("Clave incorrecta").foregroundColor(stateErr).font(.footnote)
+                        Text("Código incorrecto para este dispositivo").foregroundColor(stateErr).font(.footnote)
                     }
                     Button("Activar") {
                         model.activate(key)

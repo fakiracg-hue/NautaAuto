@@ -102,10 +102,12 @@ final class Store {
         get { Keychain.get("pin") }
         set { Keychain.set("pin", newValue) }
     }
-    var activated: Bool {
-        get { Keychain.get("activated") == "1" }
-        set { Keychain.set("activated", newValue ? "1" : nil) }
+    /// Código de activación guardado; se verifica contra este iPhone en cada inicio.
+    var activationCode: String {
+        get { Keychain.get("activation_code") ?? "" }
+        set { Keychain.set("activation_code", newValue.isEmpty ? nil : newValue) }
     }
+    var activated: Bool { Activation.isValid(activationCode, deviceId: Activation.deviceId()) }
     var session: Session? {
         get { Keychain.get("session").flatMap { try? JSONDecoder().decode(Session.self, from: Data($0.utf8)) } }
         set {

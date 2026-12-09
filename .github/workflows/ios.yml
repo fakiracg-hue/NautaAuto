@@ -5,6 +5,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Clave maestra de activación
+        env:
+          ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
+        run: |
+          if [ -n "$ACTIVATION_SECRET" ]; then
+            printf 'enum ActivationSecret {\n    static let key = "%s"\n}\n' "$ACTIVATION_SECRET" > ios/NautaAuto/ActivationSecret.swift
+          else
+            echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET - se usa la clave de desarrollo PUBLICA"
+          fi
       - name: Generar el proyecto de Xcode
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Tests en simulador

@@ -22,6 +22,7 @@ final class AppModel: ObservableObject {
     @Published var timeLeft = "—"
     @Published var log: [String] = []
     @Published var activated: Bool
+    let deviceId = Activation.deviceId()
     @Published var activationError = false
     @Published var voice: Bool
     @Published var savedUser: String
@@ -146,8 +147,8 @@ final class AppModel: ObservableObject {
     // MARK: acciones
 
     func activate(_ key: String) {
-        if Activation.isValid(key) {
-            store.activated = true
+        if Activation.isValid(key, deviceId: deviceId) {
+            store.activationCode = key
             activated = true
             activationError = false
             addLog("Aplicación activada")

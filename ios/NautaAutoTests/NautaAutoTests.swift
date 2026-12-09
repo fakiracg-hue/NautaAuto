@@ -90,10 +90,16 @@ final class ClientTests: XCTestCase {
 
 final class LogicTests: XCTestCase {
     func testActivacion() {
-        XCTAssertTrue(Activation.isValid("A900919D"))
-        XCTAssertTrue(Activation.isValid(" a900919d "))
-        XCTAssertFalse(Activation.isValid(""))
-        XCTAssertFalse(Activation.isValid("A900919E"))
+        let secret = "TEST-SECRET-KEY"
+        // Vectores generados con una implementación de referencia independiente (Python)
+        XCTAssertEqual(Activation.deviceId(raw: "a1b2c3d4e5f60718"), "6WTF-M6WG")
+        XCTAssertEqual(Activation.deviceId(raw: "MACHINE-GUID-0001"), "JUP3-XMM8")
+        XCTAssertEqual(Activation.code(for: "6WTF-M6WG", secret: secret), "SHZLR-LYB4J")
+        XCTAssertEqual(Activation.code(for: "JUP3-XMM8", secret: secret), "JWA8K-4PUVH")
+        XCTAssertEqual(Activation.code(for: "6WTF-M6WG", secret: secret, app: "JCELLAPN"), "SNC6L-32UKV")
+        XCTAssertTrue(Activation.isValid(" shzlr-lyb4j ", deviceId: "6WTF-M6WG", secret: secret))
+        XCTAssertFalse(Activation.isValid("SHZLR-LYB4J", deviceId: "JUP3-XMM8", secret: secret))
+        XCTAssertFalse(Activation.isValid("", deviceId: "6WTF-M6WG", secret: secret))
     }
 
     func testTiempo() {
