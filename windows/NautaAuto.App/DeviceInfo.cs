@@ -13,9 +13,9 @@ public static class DeviceInfo
         {
             using var key = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)
                 .OpenSubKey(@"SOFTWARE\Microsoft\Cryptography");
-            raw = key?.GetValue("MachineGuid") as string ?? Environment.MachineName;
+            raw = key?.GetValue("MachineGuid") as string ?? System.Environment.MachineName;
         }
-        catch { raw = Environment.MachineName; }
+        catch { raw = System.Environment.MachineName; }
         return Activation.DeviceId(raw);
     }
 }
