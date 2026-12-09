@@ -1,0 +1,36 @@
+name: Compilar Generador (Android)
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Misma clave de prueba en cada compilación: permite actualizar sin perder datos.
+      # Se guarda en la caché de Actions, no en el repositorio.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - name: Crear clave de prueba si falta
+        run: |
+          mkdir -p ~/.android
+          test -f ~/.android/debug.keystore || keytool -genkeypair -keystore ~/.android/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "::notice title=Clave::$(keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i SHA-256)"
+      - name: Tests, lint y APK de las dos variantes
+        run: bash gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Verificar APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for APK in app/build/outputs/apk/debug/*.apk; do
+            echo "::notice title=$APK::$("$BT/apksigner" verify "$APK" && echo firma-ok) $("$BT/aapt" dump badging "$APK" | grep -E '^(sdkVersion|native-code)' | tr '\n' ' ') $(unzip -Z1 "$APK" | grep -c '^lib/') libs $("$BT/apksigner" verify --print-certs "$APK" | grep -m1 'SHA-256')"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JCellGenerador-android
+          path: app/build/outputs/apk/debug/*.apk
