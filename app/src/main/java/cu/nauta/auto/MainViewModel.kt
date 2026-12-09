@@ -34,6 +34,7 @@ data class UiState(
     val voice: Boolean = true,
     val activated: Boolean = false,
     val activationError: Boolean = false,
+    val deviceId: String = "",
     val pin: String? = null,
     val log: List<String> = emptyList(),
 )
@@ -57,6 +58,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             hasCredentials = prefs.credentials != null,
             voice = prefs.voice,
             activated = prefs.activated,
+            deviceId = Activation.deviceId(application),
             pin = prefs.certPin,
         ),
     )
@@ -242,8 +244,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun activate(key: String) {
-        if (Activation.isValid(key)) {
-            prefs.activated = true
+        if (Activation.isValid(key, _state.value.deviceId)) {
+            prefs.activationCode = key
             _state.update { it.copy(activated = true, activationError = false) }
             log("Aplicación activada")
             ensureService()

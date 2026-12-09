@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
             NautaTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 if (state.activated) NautaAutoApp(viewModel)
-                else ActivationScreen(state.activationError, viewModel::activate)
+                else ActivationScreen(state.deviceId, state.activationError, viewModel::activate)
             }
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -18,7 +19,8 @@ import cu.nauta.auto.R
 
 /** Pantalla de activación: la app no funciona hasta introducir la clave correcta. */
 @Composable
-fun ActivationScreen(error: Boolean, onSubmit: (String) -> Unit) {
+fun ActivationScreen(deviceId: String, error: Boolean, onSubmit: (String) -> Unit) {
+    val context = LocalContext.current
     var key by rememberSaveable { mutableStateOf("") }
     // sacudida horizontal cuando la clave es incorrecta
     val shake = remember { Animatable(0f) }
@@ -40,16 +42,29 @@ fun ActivationScreen(error: Boolean, onSubmit: (String) -> Unit) {
         Text("ACTIVACIÓN", style = MaterialTheme.typography.labelLarge, color = JCyan, modifier = Modifier.staggerIn(2))
         Spacer(Modifier.height(24.dp))
         Text(
-            "Introduzca la clave de activación que le entregó JCell.",
+            "Envíe este ID de dispositivo a JCell para recibir su código de activación.",
             color = TextDim, textAlign = TextAlign.Center, modifier = Modifier.staggerIn(3),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            deviceId, style = MaterialTheme.typography.headlineSmall, color = JCyan,
+            modifier = Modifier.staggerIn(3),
+        )
+        TextButton(
+            {
+                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("ID", deviceId))
+                android.widget.Toast.makeText(context, "ID copiado", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.staggerIn(3),
+        ) { Text("Copiar ID", color = TextDim) }
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             key, { key = it },
-            label = { Text("Clave de activación") },
+            label = { Text("Código de activación") },
             singleLine = true,
             isError = error,
-            supportingText = { if (error) Text("Clave incorrecta") },
+            supportingText = { if (error) Text("Código incorrecto para este dispositivo") },
             colors = jFieldColors(),
             modifier = Modifier.fillMaxWidth().staggerIn(4).graphicsShake(shake.value),
         )

@@ -11,7 +11,7 @@ import org.json.JSONObject
  * Credenciales, sesión y ajustes cifrados.
  * Nota: Google marcó security-crypto como obsoleta en 1.1.0; aquí se usa porque es requisito.
  */
-class SecurePrefs(context: Context) : SessionStore {
+class SecurePrefs(private val context: Context) : SessionStore {
     private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
         context,
         "nauta_secure",
@@ -93,10 +93,14 @@ class SecurePrefs(context: Context) : SessionStore {
         get() = prefs.getBoolean("manual_off", false)
         set(v) = put { putBoolean("manual_off", v) }
 
-    /** La app queda activada al introducir la clave correcta. */
-    var activated: Boolean
-        get() = prefs.getBoolean("activated", false)
-        set(v) = put { putBoolean("activated", v) }
+    /** Código de activación guardado. Se vuelve a verificar contra este dispositivo en cada uso. */
+    var activationCode: String
+        get() = prefs.getString("activation_code", "").orEmpty()
+        set(v) = put { putString("activation_code", v) }
+
+    /** Activada solo si el código guardado corresponde a ESTE dispositivo. */
+    val activated: Boolean
+        get() = Activation.isValid(activationCode, Activation.deviceId(context))
 
     /** Minutos restantes a partir de los cuales se avisa (0 = sin aviso). */
     var warnMinutes: Int

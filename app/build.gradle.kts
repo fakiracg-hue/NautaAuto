@@ -14,6 +14,12 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    defaultConfig {
+        // Clave maestra de activación. En CI viene del secreto ACTIVATION_SECRET de GitHub.
+        // Sin ella se usa una clave de desarrollo PÚBLICA: no es segura para repartir.
+        val secret = System.getenv("ACTIVATION_SECRET")?.takeIf { it.isNotBlank() } ?: "JCELL-DEV-KEY"
+        buildConfigField("String", "ACTIVATION_SECRET", "\"$secret\"")
+    }
     // Usa siempre la clave de prueba de ~/.android, si existe
     signingConfigs {
         getByName("debug") {
@@ -27,7 +33,10 @@ android {
         create("android5") { dimension = "api"; minSdk = 21; versionNameSuffix = "-android5" }
         create("android9") { dimension = "api"; minSdk = 28; versionNameSuffix = "-android9" }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.8" } // compatible con Kotlin 1.9.22
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
