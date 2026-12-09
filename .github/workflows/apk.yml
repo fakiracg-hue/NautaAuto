@@ -25,7 +25,8 @@ jobs:
       - name: Avisar si falta la clave maestra
         env:
           ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
-        run: test -n "$ACTIVATION_SECRET" || echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET: se usa la clave de desarrollo PUBLICA (JCELL-DEV-KEY)"
+        run: |
+          test -n "$ACTIVATION_SECRET" || echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET: se usa la clave de desarrollo PUBLICA (JCELL-DEV-KEY)"
       - name: Tests, lint y APK de las dos variantes
         env:
           ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
