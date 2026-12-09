@@ -14,6 +14,12 @@
         android:name="android.permission.WRITE_APN_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!--
+        Las librerías de Shizuku declaran minSdk 23. En Android 5.x la app nunca las usa
+        (Platform.shizukuSupported() lo impide), así que se permite el uso con minSdk 21.
+    -->
+    <uses-sdk tools:overrideLibrary="rikka.shizuku.provider, rikka.shizuku.api, rikka.shizuku.shared, rikka.shizuku.aidl" />
+
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Android 11+: permite ver si Shizuku está instalado -->
