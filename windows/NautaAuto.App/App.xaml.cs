@@ -18,8 +18,9 @@ public partial class App : System.Windows.Application
         {
             // La ventana de activación es la única abierta: no cerrar la app al terminar
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            if (new ActivationWindow().ShowDialog() != true) { Shutdown(); return; }
-            settings.Activated = true;
+            var window = new ActivationWindow();
+            if (window.ShowDialog() != true) { Shutdown(); return; }
+            settings.ActivationCode = window.Code;
             settings.Save();
             ShutdownMode = ShutdownMode.OnLastWindowClose;
         }

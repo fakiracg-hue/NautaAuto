@@ -3,6 +3,8 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
     strategy:
       fail-fast: false
       matrix:
@@ -12,6 +14,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Avisar si falta la clave maestra
+        shell: bash
+        run: test -n "$ACTIVATION_SECRET" || echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET: se usa la clave de desarrollo PUBLICA (JCELL-DEV-KEY)"
       - name: Tests
         run: dotnet test windows/NautaAuto.Tests -c Release
       - name: Publicar ejecutable

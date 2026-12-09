@@ -3,7 +3,13 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Clave maestra: variable de entorno ACTIVATION_SECRET (secreto de GitHub). Sin ella, clave de desarrollo PÚBLICA. -->
+    <ActivationSecret Condition="'$(ActivationSecret)' == ''">$(ACTIVATION_SECRET)</ActivationSecret>
+    <ActivationSecret Condition="'$(ActivationSecret)' == ''">JCELL-DEV-KEY</ActivationSecret>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="ActivationSecret" Value="$(ActivationSecret)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AngleSharp" Version="1.*" />
   </ItemGroup>

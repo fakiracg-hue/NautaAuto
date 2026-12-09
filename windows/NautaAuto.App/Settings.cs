@@ -23,7 +23,10 @@ public class Settings
     public bool Voice { get; set; } = true;
     /// <summary>El usuario pulsó Desconectar: no se reconecta hasta pulsar Conectar ahora.</summary>
     public bool ManualOff { get; set; }
-    public bool Activated { get; set; }
+    /// <summary>Código de activación guardado; se verifica contra este equipo en cada inicio.</summary>
+    public string ActivationCode { get; set; } = "";
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Activated => Core.Activation.IsValid(ActivationCode, DeviceInfo.DeviceId());
     public bool StartupConfigured { get; set; }
     public string? CertPin { get; set; }
     public Session? Session { get; set; }

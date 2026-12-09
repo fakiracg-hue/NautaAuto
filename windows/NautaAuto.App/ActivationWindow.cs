@@ -8,8 +8,11 @@ namespace NautaAuto.App;
 /// <summary>Ventana de activación: la app no abre sin la clave correcta.</summary>
 public class ActivationWindow : Window
 {
+    public string Code { get; private set; } = "";
+
     public ActivationWindow()
     {
+        var deviceId = DeviceInfo.DeviceId();
         Title = "Activar NautaAuto";
         Width = 380;
         SizeToContent = SizeToContent.Height;
@@ -32,11 +35,18 @@ public class ActivationWindow : Window
         };
         var info = new TextBlock
         {
-            Text = "Introduzca la clave de activación que le entregó JCell.", TextWrapping = TextWrapping.Wrap,
+            Text = "Envíe este ID de equipo a JCell para recibir su código de activación.", TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center, Foreground = (Brush)FindResource("TextDim"),
         };
+        var idText = new TextBlock
+        {
+            Text = deviceId, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Cyan"),
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0),
+        };
+        var copy = new Button { Content = "Copiar ID", Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(12, 4, 12, 4) };
+        copy.Click += (_, _) => { try { Clipboard.SetText(deviceId); } catch { } };
         var box = new TextBox { Margin = new Thickness(0, 12, 0, 6), Padding = new Thickness(10), MaxLength = 32, FontSize = 16 };
-        var error = new TextBlock { Text = "Clave incorrecta", Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x53, 0x70)), Visibility = Visibility.Hidden };
+        var error = new TextBlock { Text = "Código incorrecto para este equipo", Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x53, 0x70)), Visibility = Visibility.Hidden };
         var ok = new Button { Content = "Activar", Height = 48, Margin = new Thickness(0, 10, 0, 0), IsDefault = true, Style = (Style)FindResource("GradientButton") };
         var credits = new TextBlock
         {
@@ -49,6 +59,8 @@ public class ActivationWindow : Window
         panel.Children.Add(title);
         panel.Children.Add(sub);
         panel.Children.Add(info);
+        panel.Children.Add(idText);
+        panel.Children.Add(copy);
         panel.Children.Add(box);
         panel.Children.Add(error);
         panel.Children.Add(ok);
@@ -57,7 +69,7 @@ public class ActivationWindow : Window
 
         ok.Click += (_, _) =>
         {
-            if (Activation.IsValid(box.Text)) DialogResult = true;
+            if (Activation.IsValid(box.Text, deviceId)) { Code = box.Text.Trim(); DialogResult = true; }
             else { error.Visibility = Visibility.Visible; Fx.Shake(box); }
         };
         box.TextChanged += (_, _) => error.Visibility = Visibility.Hidden;
