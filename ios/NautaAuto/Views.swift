@@ -82,30 +82,6 @@ private struct OutlineButtonStyle: ButtonStyle {
     }
 }
 
-/// Opción seleccionable en forma de pastilla.
-private struct JChip: View {
-    let text: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(text)
-                .font(.footnote.weight(.semibold))
-                .foregroundColor(selected ? .white : jCyan)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(
-                    ZStack {
-                        if selected { LinearGradient(colors: [jBlue, jPurple], startPoint: .leading, endPoint: .trailing) }
-                        else { Color.white.opacity(0.07) }
-                    })
-                .cornerRadius(12)
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(jCyan.opacity(selected ? 0 : 0.4), lineWidth: 1))
-        }
-    }
-}
-
 /// Sacudida horizontal para señalar un error.
 private struct Shake: GeometryEffect {
     var shakes: CGFloat
@@ -313,11 +289,17 @@ struct HomeView: View {
                 get: { model.voice }, set: { model.setVoice($0) }))
                 .toggleStyle(SwitchToggleStyle(tint: jPurple))
                 .foregroundColor(textMain)
-            Text("Avisar cuando quede poco tiempo").font(.headline).foregroundColor(textMain)
-            HStack(spacing: 8) {
-                ForEach([0, 5, 10, 15, 30], id: \.self) { m in
-                    JChip(text: m == 0 ? "No" : "\(m) min", selected: model.warnMinutes == m) { model.setWarnMinutes(m) }
+            HStack {
+                Text("Avisar cuando quede poco tiempo").font(.headline).foregroundColor(textMain)
+                Spacer()
+                Picker("Avisar cuando quede poco tiempo", selection: Binding(
+                    get: { model.warnMinutes }, set: { model.setWarnMinutes($0) })) {
+                    ForEach([0, 5, 10, 15, 30], id: \.self) { m in
+                        Text(m == 0 ? "Sin aviso" : "\(m) minutos").tag(m)
+                    }
                 }
+                .pickerStyle(.menu)
+                .accentColor(jCyan)
             }
             Text("Aviso con notificación y voz, una sola vez por sesión.").font(.caption).foregroundColor(textDim)
             Button(editing ? "Ocultar ajustes" : "Ajustes de la cuenta") { withAnimation { editing.toggle() } }
@@ -342,7 +324,7 @@ struct HomeView: View {
                 }
                 Text(model.accounts.isEmpty ? "Cuenta Nauta" : "Agregar o actualizar una cuenta")
                     .font(.headline).foregroundColor(textMain)
-                TextField("usuario@nauta.com.cu", text: $user)
+                TextField("usuario@nauta.com.cu o usuario@nautaplus", text: $user)
                     .modifier(JField())
                     .keyboardType(.emailAddress)
                     .autocapitalization(.none)

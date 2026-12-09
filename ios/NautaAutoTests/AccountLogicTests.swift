@@ -30,4 +30,14 @@ final class AccountLogicTests: XCTestCase {
         XCTAssertFalse(logic.check(leftSeconds: 10, thresholdMinutes: 0))
         XCTAssertFalse(logic.check(leftSeconds: nil, thresholdMinutes: 10))
     }
+
+    func testFormatoDeUsuario() {
+        XCTAssertTrue(UsernameFormat.isValid("prueba@nauta.com.cu"))
+        XCTAssertTrue(UsernameFormat.isValid("prueba@nauta.co.cu"))
+        XCTAssertTrue(UsernameFormat.isValid("prueba@nautaplus"))
+        XCTAssertFalse(UsernameFormat.isValid("prueba@nauta"))
+        XCTAssertFalse(UsernameFormat.isValid("prueba@gmail.com"))
+        XCTAssertFalse(UsernameFormat.isValid("@nautaplus"))
+        XCTAssertFalse(UsernameFormat.isValid("pru eba@nautaplus"))
+    }
 }

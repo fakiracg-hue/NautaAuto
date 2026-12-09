@@ -1,5 +1,12 @@
 import Foundation
 
+/// Formato de los usuarios de Nauta: usuario@nauta.com.cu, usuario@nauta.co.cu y usuario@nautaplus.
+enum UsernameFormat {
+    static func isValid(_ user: String) -> Bool {
+        user.range(of: "^[^@\\s]+@(nauta\\.(com|co)\\.cu|nautaplus(\\.(com|co)\\.cu|\\.cu)?)$", options: .regularExpression) != nil
+    }
+}
+
 /// Elige la siguiente cuenta a probar cuando la actual se queda sin tiempo o saldo.
 enum AccountRotation {
     /// Índice de la siguiente cuenta que aún no ha fallado, o nil si ya fallaron todas.

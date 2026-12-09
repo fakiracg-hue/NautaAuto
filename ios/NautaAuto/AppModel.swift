@@ -160,8 +160,8 @@ final class AppModel: ObservableObject {
     func save(user: String, password: String) {
         let u = user.trimmingCharacters(in: .whitespaces).lowercased()
         let secret = password.isEmpty ? (store.accounts.first(where: { $0.user == u })?.password ?? "") : password
-        guard u.range(of: "^[^@\\s]+@nauta\\.(com|co)\\.cu$", options: .regularExpression) != nil, !secret.isEmpty else {
-            addLog("Revise el usuario (usuario@nauta.com.cu) y la contraseña")
+        guard UsernameFormat.isValid(u), !secret.isEmpty else {
+            addLog("Revise el usuario (usuario@nauta.com.cu, @nauta.co.cu o @nautaplus) y la contraseña")
             return
         }
         store.upsert(user: u, password: secret)
