@@ -22,7 +22,13 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           echo "::notice title=Clave::$(keytool -list -keystore ~/.android/debug.keystore -storepass android | grep -i SHA-256)"
+      - name: Avisar si falta la clave maestra
+        env:
+          ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
+        run: test -n "$ACTIVATION_SECRET" || echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET: se usa la clave de desarrollo PUBLICA (JCELL-DEV-KEY)"
       - name: Tests, lint y APK de las dos variantes
+        env:
+          ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
         run: bash gradlew testAndroid9DebugUnitTest lintAndroid5Debug lintAndroid9Debug assembleDebug --stacktrace
       - name: Verificar APK
         run: |
