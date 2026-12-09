@@ -1,6 +1,6 @@
 <Application x:Class="Generador.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <!-- Paleta JCell: azul, morado y cian sobre azul noche -->
         <SolidColorBrush x:Key="TextMain" Color="#EAF0FF" />
