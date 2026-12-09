@@ -16,7 +16,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Avisar si falta la clave maestra
         shell: bash
-        run: test -n "$ACTIVATION_SECRET" || echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET: se usa la clave de desarrollo PUBLICA (JCELL-DEV-KEY)"
+        run: |
+          test -n "$ACTIVATION_SECRET" || echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET: se usa la clave de desarrollo PUBLICA (JCELL-DEV-KEY)"
       - name: Tests
         run: dotnet test windows/NautaAuto.Tests -c Release
       - name: Publicar ejecutable
