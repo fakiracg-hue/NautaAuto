@@ -7,20 +7,20 @@ Aplicación Android que **detecta si el APN `NAUTA` (ETECSA, Cuba) está configu
 
 ## Características
 
-- Pantalla de activación al abrir; el estado se guarda y no se vuelve a pedir.
+- Pantalla de activación con ID de dispositivo; el código se guarda y se verifica en cada inicio.
 - Detección del APN `NAUTA`/`nauta` (sin distinguir mayúsculas).
 - Creación automática con **root**; sin root, asistente guiado con botón *Copiar* en cada valor.
 - Información de la SIM (comprueba MCC 368 / MNC 01).
 - Interfaz futurista Material 3 (azul, morado y cian) con anillo de estado animado y transiciones.
 - Dos variantes: **android5** (Android 5.0+, API 21) y **android9** (Android 9.0+, API 28).
 
-## Código de activación
+## Activación por dispositivo
 
-```
-A90091921D@
-```
+Cada teléfono muestra un **ID de dispositivo** (`XXXX-XXXX`). El cliente te lo envía y tú generas su código con la app **JCell Generador** (ramas `generador-android` y `generador-windows`). El código solo sirve en ese teléfono y solo en esta app.
 
-> El código se compara por su huella SHA-256, pero este README es público si el repositorio lo es. Es solo una barrera ligera, no una protección real.
+- Código = 10 símbolos de `HMAC-SHA256(clave, "JCELL|JCELLAPN|ID")`, con formato `XXXXX-XXXXX`.
+- La clave maestra se inyecta al compilar desde el secreto de GitHub **`ACTIVATION_SECRET`** (Settings › Secrets and variables › Actions). El generador pide esa misma clave la primera vez y la guarda cifrada.
+- Si el secreto no existe, la compilación usa la clave de desarrollo pública `JCELL-DEV-KEY`: sirve para probar, **no** para repartir.
 
 ## Parámetros del APN NAUTA
 

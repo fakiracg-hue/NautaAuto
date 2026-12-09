@@ -8,6 +8,10 @@ android {
     compileSdk = 34
 
     defaultConfig {
+        // Clave maestra de activación. En CI viene del secreto ACTIVATION_SECRET de GitHub.
+        // Sin ella se usa una clave de desarrollo PÚBLICA: no es segura para repartir.
+        val secret = System.getenv("ACTIVATION_SECRET")?.takeIf { it.isNotBlank() } ?: "JCELL-DEV-KEY"
+        buildConfigField("String", "ACTIVATION_SECRET", "\"$secret\"")
         applicationId = "cu.jcell.apn"
         minSdk = 21
         targetSdk = 34
@@ -31,6 +35,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         viewBinding = true
         aidl = true // servicio de Shizuku
     }

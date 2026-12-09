@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ACTIVATION_SECRET: ${{ secrets.ACTIVATION_SECRET }}
     steps:
       - uses: actions/checkout@v4
 

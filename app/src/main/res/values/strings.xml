@@ -5,10 +5,12 @@
     <string name="version_format">Versión %1$s · %2$s</string>
 
     <string name="activation_title">Activación</string>
-    <string name="activation_info">Introduce el código que te entregó JCell para usar la aplicación.</string>
+    <string name="activation_info">Envía este ID de dispositivo a JCell para recibir tu código de activación.</string>
+    <string name="activation_copy_id">Copiar ID</string>
+    <string name="activation_id_copied">ID copiado</string>
     <string name="activation_hint">Código de activación</string>
     <string name="activation_button">Activar</string>
-    <string name="activation_wrong">Código incorrecto. Verifícalo e inténtalo de nuevo.</string>
+    <string name="activation_wrong">Código incorrecto para este dispositivo.</string>
 
     <string name="status_checking">Verificando…</string>
     <string name="detail_checking">Buscando el APN NAUTA en tu teléfono</string>

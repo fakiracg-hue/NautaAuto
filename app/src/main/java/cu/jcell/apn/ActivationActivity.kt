@@ -23,6 +23,13 @@ class ActivationActivity : AppCompatActivity() {
         setContentView(b.root)
         Anim.staggerIn(b.content)
 
+        val deviceId = Activation.deviceId(this)
+        b.tvDeviceId.text = deviceId
+        b.btnCopyId.setOnClickListener {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("ID", deviceId))
+            android.widget.Toast.makeText(this, R.string.activation_id_copied, android.widget.Toast.LENGTH_SHORT).show()
+        }
         b.etCode.doAfterTextChanged { b.tilCode.error = null }
         b.etCode.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) { submit(); true } else false
@@ -31,8 +38,9 @@ class ActivationActivity : AppCompatActivity() {
     }
 
     private fun submit() {
-        if (Activation.isValid(b.etCode.text?.toString().orEmpty())) {
-            Activation.markActivated(this)
+        val code = b.etCode.text?.toString().orEmpty()
+        if (Activation.isValid(code, Activation.deviceId(this))) {
+            Activation.save(this, code)
             openMain()
         } else {
             b.tilCode.error = getString(R.string.activation_wrong)

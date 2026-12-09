@@ -37,9 +37,15 @@ class ApnTests {
     }
 
     @Test fun activationCode() {
-        assertTrue(Activation.isValid("A90091921D@"))
-        assertTrue(Activation.isValid("  a90091921d@ "))
-        assertFalse(Activation.isValid("A900919D"))
-        assertFalse(Activation.isValid(""))
+        val secret = "TEST-SECRET-KEY"
+        // Vectores generados con una implementación de referencia independiente (Python)
+        assertEquals("6WTF-M6WG", Activation.deviceId("a1b2c3d4e5f60718"))
+        assertEquals("SNC6L-32UKV", Activation.codeFor("6WTF-M6WG", secret))
+        assertEquals("CYR2Y-5XPQ4", Activation.codeFor("JUP3-XMM8", secret))
+        assertEquals("SHZLR-LYB4J", Activation.codeFor("6WTF-M6WG", secret, "NAUTAAUTO"))
+        assertTrue(Activation.isValid(" snc6l-32ukv ", "6WTF-M6WG", secret))
+        assertFalse(Activation.isValid("SNC6L-32UKV", "JUP3-XMM8", secret))
+        assertFalse(Activation.isValid("SNC6L-32UKV", "6WTF-M6WG", "OTRA"))
+        assertFalse(Activation.isValid("", "6WTF-M6WG", secret))
     }
 }
