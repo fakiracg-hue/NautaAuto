@@ -2,6 +2,12 @@ import Foundation
 
 /// Formato de los usuarios de Nauta: usuario@nauta.com.cu, usuario@nauta.co.cu y usuario@nautaplus.
 enum UsernameFormat {
+    /// Las cuentas Nauta Plus (usuario@nautaplus) no tienen contador de tiempo.
+    static func isPlus(_ user: String) -> Bool {
+        guard let at = user.firstIndex(of: "@") else { return false }
+        return user[user.index(after: at)...].lowercased().hasPrefix("nautaplus")
+    }
+
     static func isValid(_ user: String) -> Bool {
         user.range(of: "^[^@\\s]+@(nauta\\.(com|co)\\.cu|nautaplus(\\.(com|co)\\.cu|\\.cu)?)$", options: .regularExpression) != nil
     }
@@ -37,4 +43,16 @@ final class LowTimeLogic {
     }
 
     func reset() { warned = false }
+}
+
+/// Reconoce el aviso del portal de que la cuenta no tiene tiempo o saldo.
+enum Exhausted {
+    static func isExhausted(_ portalMessage: String) -> Bool {
+        portalMessage.range(of: "saldo|tiempo|agot|insuficiente|sin fondos", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// Frase para decir en voz alta cuando la cuenta en uso se quedó sin tiempo.
+    static func phrase(user: String, next: String?) -> String {
+        "La cuenta \(user) se quedó sin tiempo. " + (next.map { "Cambiando a la cuenta \($0)" } ?? "No hay más cuentas disponibles")
+    }
 }

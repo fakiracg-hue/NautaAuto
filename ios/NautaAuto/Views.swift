@@ -107,6 +107,49 @@ private struct JField: ViewModifier {
     }
 }
 
+/// Símbolo de infinito (lemniscata) con un destello que lo recorre. Reemplaza al contador en Nauta Plus.
+private struct InfinityShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let a = rect.width / 2 - 8
+        let steps = 240
+        for i in 0...steps {
+            let t = 2 * Double.pi * Double(i) / Double(steps)
+            let d = 1 + sin(t) * sin(t)
+            let pt = CGPoint(x: rect.midX + CGFloat(Double(a) * cos(t) / d),
+                             y: rect.midY + CGFloat(Double(a) * sin(t) * cos(t) / d * 1.5))
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+        }
+        return p
+    }
+}
+
+private struct InfinityLoop: View {
+    let active: Bool
+    @State private var glint: CGFloat = 0
+
+    var body: some View {
+        ZStack {
+            InfinityShape().stroke(jCyan.opacity(active ? 0.25 : 0.18), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            if active {
+                InfinityShape()
+                    .trim(from: glint, to: glint + 0.28)
+                    .stroke(LinearGradient(colors: [jBlue, jCyan, jPurple], startPoint: .leading, endPoint: .trailing),
+                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                // el tramo que pasa del final vuelve a entrar por el principio
+                InfinityShape()
+                    .trim(from: 0, to: max(0, glint + 0.28 - 1))
+                    .stroke(LinearGradient(colors: [jBlue, jCyan, jPurple], startPoint: .leading, endPoint: .trailing),
+                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            }
+        }
+        .frame(width: 180, height: 84)
+        .onAppear {
+            withAnimation(.linear(duration: 2.6).repeatForever(autoreverses: false)) { glint = 1 }
+        }
+    }
+}
+
 /// Anillo de estado: gira mientras conecta y se cierra con el icono en los demás estados.
 private struct StatusRing: View {
     let indicator: Indicator
@@ -166,7 +209,10 @@ struct ActivationView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     Image("logo_mark").resizable().scaledToFit().frame(width: 150, height: 150).staggerIn(0)
-                    Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(textMain).staggerIn(1)
+                    HStack(alignment: .lastTextBaseline, spacing: 6) {
+                    Text("NautaAuto").font(.largeTitle.bold()).foregroundColor(textMain)
+                    Text("v\(AppInfo.version) (\(AppInfo.build))").font(.caption).foregroundColor(textDim)
+                }.staggerIn(1)
                     Text("ACTIVACIÓN").font(.subheadline.weight(.semibold)).tracking(4).foregroundColor(jCyan).staggerIn(2)
                     Text("Envíe este ID de dispositivo a JCell para recibir su código de activación.")
                         .multilineTextAlignment(.center).foregroundColor(textDim)
@@ -205,6 +251,8 @@ struct HomeView: View {
     @State private var user = ""
     @State private var password = ""
     @State private var editing = false
+    @State private var logOpen = false
+    @State private var changelogOpen = false
 
     private var color: Color {
         switch model.indicator {
@@ -233,7 +281,8 @@ struct HomeView: View {
                     actions.staggerIn(2)
                     settings.staggerIn(3)
                     logCard.staggerIn(4)
-                    aboutCard.staggerIn(5)
+                    changelogCard.staggerIn(5)
+                    aboutCard.staggerIn(6)
                 }
                 .padding(16)
             }
@@ -262,8 +311,13 @@ struct HomeView: View {
                 Text(model.detail).multilineTextAlignment(.center).foregroundColor(textDim)
             }
             VStack(spacing: 2) {
-                Text("Tiempo restante (última consulta)").font(.caption).foregroundColor(textDim)
-                Text(model.timeLeft).font(.title.bold().monospacedDigit()).foregroundColor(jCyan)
+                if model.isPlus {
+                    Text("Nauta Plus · sin límite de tiempo").font(.caption).foregroundColor(textDim)
+                    InfinityLoop(active: model.indicator == .connected).padding(.top, 4)
+                } else {
+                    Text("Tiempo restante (última consulta)").font(.caption).foregroundColor(textDim)
+                    Text(model.timeLeft).font(.title.bold().monospacedDigit()).foregroundColor(jCyan)
+                }
             }
             .frame(maxWidth: .infinity)
             .glassCard()
@@ -344,14 +398,49 @@ struct HomeView: View {
         .glassCard()
     }
 
+    /// Registro de eventos: contraído de forma predeterminada.
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Registro de eventos").font(.headline).foregroundColor(textMain)
-            if model.log.isEmpty { Text("Sin eventos todavía").font(.caption).foregroundColor(textDim) }
-            ForEach(Array(model.log.prefix(30).enumerated()), id: \.offset) { _, line in
-                Text(line).font(.caption).foregroundColor(textDim)
+            Button { withAnimation { logOpen.toggle() } } label: {
+                HStack {
+                    Text("Registro de eventos (\(model.log.count))").font(.headline).foregroundColor(textMain)
+                    Spacer()
+                    Image(systemName: logOpen ? "chevron.up" : "chevron.down").foregroundColor(jCyan)
+                }
+            }
+            .buttonStyle(.plain)
+            if logOpen {
+                if model.log.isEmpty { Text("Sin eventos todavía").font(.caption).foregroundColor(textDim) }
+                ForEach(Array(model.log.prefix(30).enumerated()), id: \.offset) { _, line in
+                    Text(line).font(.caption).foregroundColor(textDim)
+                }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
+
+    /// Historial de cambios por versión: contraído de forma predeterminada.
+    private var changelogCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation { changelogOpen.toggle() } } label: {
+                HStack {
+                    Text("Historial de cambios").font(.headline).foregroundColor(textMain)
+                    Spacer()
+                    Image(systemName: changelogOpen ? "chevron.up" : "chevron.down").foregroundColor(jCyan)
+                }
+            }
+            .buttonStyle(.plain)
+            if changelogOpen {
+                ForEach(Changelog.releases, id: \.version) { release in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Versión \(release.version)").font(.subheadline.bold()).foregroundColor(jCyan)
+                        ForEach(release.changes, id: \.self) { Text("•  \($0)").font(.caption).foregroundColor(textDim) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
     }
 
@@ -362,6 +451,7 @@ struct HomeView: View {
             Text("Desarrollada y distribuida por JCell Taller de Telefonía Móvil.")
                 .multilineTextAlignment(.center).foregroundColor(textDim)
             Text("Creador: Adiel Chirolde García.").font(.headline).foregroundColor(textMain)
+            Text(AppInfo.text).font(.caption).foregroundColor(jCyan)
         }
         .frame(maxWidth: .infinity)
         .glassCard()

@@ -40,4 +40,31 @@ final class AccountLogicTests: XCTestCase {
         XCTAssertFalse(UsernameFormat.isValid("@nautaplus"))
         XCTAssertFalse(UsernameFormat.isValid("pru eba@nautaplus"))
     }
+
+    func testReconoceCuentasPlus() {
+        XCTAssertTrue(UsernameFormat.isPlus("usuario@nautaplus"))
+        XCTAssertTrue(UsernameFormat.isPlus("Usuario@NautaPlus.cu"))
+        XCTAssertFalse(UsernameFormat.isPlus("usuario@nauta.com.cu"))
+        XCTAssertFalse(UsernameFormat.isPlus("usuario@nauta.co.cu"))
+        XCTAssertFalse(UsernameFormat.isPlus(""))
+    }
+
+    func testReconoceTiempoOSaldoAgotado() {
+        XCTAssertTrue(Exhausted.isExhausted("Portal: Su tarjeta no tiene saldo disponible"))
+        XCTAssertTrue(Exhausted.isExhausted("Se agotó el tiempo"))
+        XCTAssertFalse(Exhausted.isExhausted("Portal: Usuario o contraseña incorrecta"))
+    }
+
+    func testFraseDeVozIndicaCuentaYCambio() {
+        XCTAssertEqual(Exhausted.phrase(user: "a@nauta.com.cu", next: "b@nauta.com.cu"),
+                       "La cuenta a@nauta.com.cu se quedó sin tiempo. Cambiando a la cuenta b@nauta.com.cu")
+        XCTAssertTrue(Exhausted.phrase(user: "a@nautaplus", next: nil).hasSuffix("No hay más cuentas disponibles"))
+    }
+
+    func testHistorialDeCambios() {
+        let versions = Changelog.releases.map { $0.version }
+        XCTAssertEqual(Set(versions).count, versions.count)
+        XCTAssertEqual(versions.first, "1.5.0")
+        XCTAssertTrue(Changelog.releases.allSatisfy { !$0.changes.isEmpty })
+    }
 }

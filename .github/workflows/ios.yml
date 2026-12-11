@@ -14,6 +14,8 @@ jobs:
           else
             echo "::warning title=Clave maestra::Falta el secreto ACTIVATION_SECRET - se usa la clave de desarrollo PUBLICA"
           fi
+      - name: Número de compilación
+        run: perl -pi -e "s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$GITHUB_RUN_NUMBER\"/" ios/project.yml
       - name: Generar el proyecto de Xcode
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Tests en simulador

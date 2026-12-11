@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     @Published var indicator: Indicator = .disconnected
     @Published var detail = ""
     @Published var timeLeft = "—"
+    var isPlus: Bool { UsernameFormat.isPlus(savedUser) }
     @Published var log: [String] = []
     @Published var activated: Bool
     let deviceId = Activation.deviceId()
@@ -46,6 +47,7 @@ final class AppModel: ObservableObject {
     // Varias cuentas y aviso de poco tiempo
     private var failedAccounts = Set<String>()
     private let lowTime = LowTimeLogic()
+    private var exhaustedSpoken = false
     private var lastLeft: Int?
     private var skipSleep = false
     private var connectedAt: Date?
@@ -356,7 +358,11 @@ final class AppModel: ObservableObject {
             lastLeft = nil
             lowTime.reset()
             set(.error, result.message)
-            if !result.retryable && trySwitchAccount() { return (false, true) }
+            if !result.retryable {
+                let exhausted = Exhausted.isExhausted(result.message)
+                if trySwitchAccount(exhausted: exhausted) { return (false, true) }
+                if exhausted, voice { speaker.announce(Exhausted.phrase(user: store.user, next: nil)) }
+            }
         }
         return (result.ok, result.retryable)
     }
@@ -365,6 +371,15 @@ final class AppModel: ObservableObject {
     private func afterConnected(_ time: String?) {
         failedAccounts.removeAll()
         lastLeft = time.flatMap { TimeFormat.parse($0) }
+        if let left = lastLeft, left <= 0 {
+            // El contador llegó a cero con la cuenta en uso
+            if !exhaustedSpoken {
+                exhaustedSpoken = true
+                if voice { speaker.announce("La cuenta \(store.user) se quedó sin tiempo.") }
+            }
+        } else {
+            exhaustedSpoken = false
+        }
         if lowTime.check(leftSeconds: lastLeft, thresholdMinutes: warnMinutes), let left = lastLeft {
             let m = (left + 59) / 60
             let text = "Quedan \(m) \(m == 1 ? "minuto" : "minutos") de conexión"
@@ -374,7 +389,7 @@ final class AppModel: ObservableObject {
     }
 
     /// La cuenta en uso no sirve (sin tiempo, saldo o clave): pasa a la siguiente si hay otra.
-    private func trySwitchAccount() -> Bool {
+    private func trySwitchAccount(exhausted: Bool) -> Bool {
         failedAccounts.insert(store.user)
         let names = store.accounts.map { $0.user }
         let active = names.firstIndex(of: store.user) ?? 0
@@ -383,7 +398,10 @@ final class AppModel: ObservableObject {
         store.setActive(next)
         savedUser = store.user
         set(.connecting, "Cambiando a la cuenta \(store.user)")
-        if voice { speaker.announce("Cuenta \(old) sin servicio; cambiando a \(store.user)") }
+        if voice {
+            speaker.announce(exhausted ? Exhausted.phrase(user: old, next: store.user)
+                                       : "Cuenta \(old) sin servicio; cambiando a \(store.user)")
+        }
         skipSleep = true
         return true
     }
