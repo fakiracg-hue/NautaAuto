@@ -24,6 +24,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cu.nauta.auto.BuildConfig
+import cu.nauta.auto.Changelog
 import cu.nauta.auto.Indicator
 import cu.nauta.auto.MainViewModel
 import cu.nauta.auto.R
@@ -81,7 +83,8 @@ fun NautaAutoApp(vm: MainViewModel) {
                 }
             }
             item { EventLog(state.log, Modifier.staggerIn(3)) }
-            item { AboutCard(Modifier.staggerIn(4)) }
+            item { ChangelogCard(Modifier.staggerIn(4)) }
+            item { AboutCard(Modifier.staggerIn(5)) }
         }
     }
 }
@@ -123,7 +126,14 @@ private fun Header(state: UiState, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.width(12.dp))
         Column {
-            Text("NautaAuto", style = MaterialTheme.typography.headlineMedium, color = TextMain)
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("NautaAuto", style = MaterialTheme.typography.headlineMedium, color = TextMain)
+                Text(
+                    "  v${BuildConfig.VERSION_NAME.substringBefore('-')} (${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.labelMedium, color = TextDim,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
             Text(
                 state.savedUser.ifEmpty { "Configure su cuenta Nauta" },
                 style = MaterialTheme.typography.bodyMedium, color = JCyan,
@@ -236,10 +246,49 @@ private fun AccountSettings(state: UiState, vm: MainViewModel, onSaved: () -> Un
 
 @Composable
 private fun EventLog(log: List<String>, modifier: Modifier = Modifier) {
+    // Contraído de forma predeterminada
+    var expanded by rememberSaveable { mutableStateOf(false) }
     GlassCard(modifier) {
-        Text("Registro de eventos", style = MaterialTheme.typography.titleMedium)
-        if (log.isEmpty()) Text("Sin eventos todavía", style = MaterialTheme.typography.bodySmall, color = TextDim)
-        log.take(30).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = TextDim) }
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Registro de eventos (${log.size})", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "▴" else "▾", color = JCyan)
+        }
+        AnimatedVisibility(expanded) {
+            Column {
+                if (log.isEmpty()) Text("Sin eventos todavía", style = MaterialTheme.typography.bodySmall, color = TextDim)
+                log.take(30).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = TextDim) }
+            }
+        }
+    }
+}
+
+/** Historial de cambios por versión; contraído de forma predeterminada. */
+@Composable
+private fun ChangelogCard(modifier: Modifier = Modifier) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    GlassCard(modifier) {
+        Row(
+            Modifier.fillMaxWidth().clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Historial de cambios", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(if (expanded) "▴" else "▾", color = JCyan)
+        }
+        AnimatedVisibility(expanded) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Changelog.releases.forEach { release ->
+                    Column {
+                        Text("Versión ${release.version}", style = MaterialTheme.typography.titleSmall, color = JCyan)
+                        release.changes.forEach {
+                            Text("•  $it", style = MaterialTheme.typography.bodySmall, color = TextDim)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -260,6 +309,10 @@ private fun AboutCard(modifier: Modifier = Modifier) {
             Text(
                 "Creador: Adiel Chirolde García.",
                 style = MaterialTheme.typography.titleMedium, color = TextMain, textAlign = TextAlign.Center,
+            )
+            Text(
+                "Versión ${BuildConfig.VERSION_NAME.substringBefore('-')} · compilación ${BuildConfig.VERSION_CODE}",
+                style = MaterialTheme.typography.bodySmall, color = JCyan, textAlign = TextAlign.Center,
             )
         }
     }

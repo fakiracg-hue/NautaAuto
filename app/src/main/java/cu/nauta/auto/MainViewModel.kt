@@ -37,7 +37,10 @@ data class UiState(
     val deviceId: String = "",
     val pin: String? = null,
     val log: List<String> = emptyList(),
-)
+) {
+    /** Nauta Plus: sin contador de tiempo. */
+    val isPlus: Boolean get() = UsernameFormat.isPlus(savedUser)
+}
 
 /** La reconexión automática es permanente: el servicio en primer plano hace todo el trabajo. */
 class MainViewModel(application: Application) : AndroidViewModel(application) {

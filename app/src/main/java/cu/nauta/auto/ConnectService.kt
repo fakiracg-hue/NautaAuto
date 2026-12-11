@@ -56,6 +56,7 @@ class ConnectService : Service() {
         val app = application as NautaApp
         var failures = 0
         val failed = mutableSetOf<String>() // cuentas que ya fallaron en esta ronda
+        var exhaustedSpoken = false
         while (scope.isActive && app.prefs.activated) {
             val credentials = app.prefs.credentials ?: break // se reinicia al guardar credenciales
             if (app.prefs.manualOff) {
@@ -110,9 +111,16 @@ class ConnectService : Service() {
                                         app.prefs.activeIndex = next
                                         val name = accounts[next].username
                                         publish(ServiceEvent(Indicator.CONNECTING, "Cambiando a la cuenta $name"))
-                                        app.announcer.info("Cuenta ${credentials.username} sin servicio; cambiando a $name")
+                                        if (Exhausted.isExhausted(result.message)) {
+                                            app.announcer.alert(Exhausted.phrase(credentials.username, name))
+                                        } else {
+                                            app.announcer.info("Cuenta ${credentials.username} sin servicio; cambiando a $name")
+                                        }
                                         switched = true
                                     } else {
+                                        if (Exhausted.isExhausted(result.message)) {
+                                            app.announcer.alert(Exhausted.phrase(credentials.username, null))
+                                        }
                                         pausedUntil = Long.MAX_VALUE
                                     }
                                 }
@@ -132,7 +140,14 @@ class ConnectService : Service() {
             // Aviso de poco tiempo; la espera se acorta para no pasarse del umbral
             val left = if (connected) timeLeft?.let(TimeFormat::parse) else null
             var wait = retryDelayMillis(failures)
-            if (left != null) {
+            if (left != null && left <= 0L) {
+                // El contador llegó a cero con la cuenta en uso
+                if (!exhaustedSpoken) {
+                    exhaustedSpoken = true
+                    app.announcer.alert(Exhausted.phrase(credentials.username, null).substringBefore(". ") + ".")
+                }
+            } else if (left != null) {
+                exhaustedSpoken = false
                 val minutes = app.prefs.warnMinutes
                 if (lowTime.check(left, minutes)) {
                     val m = (left + 59) / 60

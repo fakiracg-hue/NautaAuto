@@ -48,8 +48,13 @@ fun ConnectionStatusCard(state: UiState, modifier: Modifier = Modifier) {
         }
         GlassCard {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Tiempo restante (última consulta)", style = MaterialTheme.typography.labelMedium, color = TextDim)
-                Text(state.timeLeft, style = MaterialTheme.typography.headlineMedium, color = JCyan)
+                if (state.isPlus) {
+                    Text("Nauta Plus · sin límite de tiempo", style = MaterialTheme.typography.labelMedium, color = TextDim)
+                    InfinityLoop(active = state.indicator == Indicator.CONNECTED, modifier = Modifier.padding(top = 4.dp))
+                } else {
+                    Text("Tiempo restante (última consulta)", style = MaterialTheme.typography.labelMedium, color = TextDim)
+                    Text(state.timeLeft, style = MaterialTheme.typography.headlineMedium, color = JCyan)
+                }
             }
         }
     }

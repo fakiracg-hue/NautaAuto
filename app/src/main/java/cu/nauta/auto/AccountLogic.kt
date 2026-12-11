@@ -5,6 +5,9 @@ object UsernameFormat {
     private val valid = Regex("""^[^@\s]+@(nauta\.(com|co)\.cu|nautaplus(\.(com|co)\.cu|\.cu)?)$""")
 
     fun isValid(user: String): Boolean = valid.matches(user)
+
+    /** Las cuentas Nauta Plus (usuario@nautaplus) no tienen contador de tiempo. */
+    fun isPlus(user: String): Boolean = user.substringAfter('@', "").lowercase().startsWith("nautaplus")
 }
 
 /** Elige la siguiente cuenta a probar cuando la actual se queda sin tiempo o saldo. */
@@ -38,4 +41,16 @@ class LowTimeLogic {
 
     @Synchronized
     fun reset() { warned = false }
+}
+
+/** Reconoce el aviso del portal de que la cuenta no tiene tiempo o saldo. */
+object Exhausted {
+    private val regex = Regex("saldo|tiempo|agot|insuficiente|sin fondos", RegexOption.IGNORE_CASE)
+
+    fun isExhausted(portalMessage: String): Boolean = regex.containsMatchIn(portalMessage)
+
+    /** Frase para decir en voz alta cuando la cuenta en uso se quedó sin tiempo. */
+    fun phrase(user: String, next: String?): String =
+        "La cuenta $user se quedó sin tiempo. " +
+            if (next != null) "Cambiando a la cuenta $next" else "No hay más cuentas disponibles"
 }

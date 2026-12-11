@@ -11,8 +11,9 @@ android {
         applicationId = "cu.nauta.auto"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // Número de compilación = número de ejecución de GitHub Actions (1 en compilaciones locales)
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "1.5.0"
     }
     defaultConfig {
         // Clave maestra de activación. En CI viene del secreto ACTIVATION_SECRET de GitHub.
