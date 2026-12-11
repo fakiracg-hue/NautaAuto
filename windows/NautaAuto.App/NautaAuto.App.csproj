@@ -8,7 +8,14 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>NautaAuto</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
+    <Version>1.5.0</Version>
+    <!-- Número de compilación = número de ejecución de GitHub Actions (1 en compilaciones locales) -->
+    <BuildNumber Condition="'$(BuildNumber)' == ''">$(GITHUB_RUN_NUMBER)</BuildNumber>
+    <BuildNumber Condition="'$(BuildNumber)' == ''">1</BuildNumber>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildNumber" Value="$(BuildNumber)" />
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\*.png" />
   </ItemGroup>

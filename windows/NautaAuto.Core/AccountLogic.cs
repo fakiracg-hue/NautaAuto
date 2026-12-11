@@ -3,6 +3,13 @@ namespace NautaAuto.Core;
 /// <summary>Formato de los usuarios de Nauta: usuario@nauta.com.cu, usuario@nauta.co.cu y usuario@nautaplus.</summary>
 public static class UsernameFormat
 {
+    /// <summary>Las cuentas Nauta Plus (usuario@nautaplus) no tienen contador de tiempo.</summary>
+    public static bool IsPlus(string user)
+    {
+        var at = user.IndexOf('@');
+        return at >= 0 && user[(at + 1)..].StartsWith("nautaplus", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static readonly System.Text.RegularExpressions.Regex Valid =
         new(@"^[^@\s]+@(nauta\.(com|co)\.cu|nautaplus(\.(com|co)\.cu|\.cu)?)$");
 

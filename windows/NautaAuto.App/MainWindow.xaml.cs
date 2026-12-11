@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private readonly HashSet<string> _failedAccounts = new();
     private readonly LowTime _lowTime = new();
     private long? _lastLeft;
+    private bool _exhaustedSpoken;
     private bool _skipSleep;
     private DateTime? _connectedAt;
 
@@ -60,6 +61,9 @@ public partial class MainWindow : Window
         UpdateCertText();
         RefreshAccounts();
         RefreshWarn();
+        VersionText.Text = $"v{AppInfo.Version} (compilación {AppInfo.Build})";
+        AboutVersion.Text = AppInfo.Text;
+        BuildChangelog();
 
         // La reconexión automática es permanente: también arranca con Windows (una vez)
         if (!_settings.StartupConfigured)
@@ -161,8 +165,46 @@ public partial class MainWindow : Window
         RenderTime();
     }
 
-    private void RenderTime() =>
+    private void RenderTime()
+    {
+        // Nauta Plus no tiene contador: se muestra un infinito animado
+        var plus = UsernameFormat.IsPlus(_settings.User);
+        PlusPanel.Visibility = plus ? Visibility.Visible : Visibility.Collapsed;
+        InfinityGlint.Visibility = plus && _connected ? Visibility.Visible : Visibility.Collapsed;
+        TimeText.Visibility = plus ? Visibility.Collapsed : Visibility.Visible;
+        TimeCaption.Text = plus ? "Nauta Plus · sin límite de tiempo" : "Tiempo restante";
         TimeText.Text = _connected && CurrentSeconds() is { } s ? TimeFormat.Format(s) : "—";
+    }
+
+    private static void Toggle(UIElement body, TextBlock arrow)
+    {
+        var open = body.Visibility != Visibility.Visible;
+        body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        arrow.Text = open ? "▴" : "▾";
+    }
+
+    private void LogHeader_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Toggle(LogList, LogArrow);
+
+    private void ChangelogHeader_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+        Toggle(ChangelogPanel, ChangelogArrow);
+
+    private void BuildChangelog()
+    {
+        foreach (var release in Changelog.Releases)
+        {
+            ChangelogPanel.Children.Add(new TextBlock
+            {
+                Text = "Versión " + release.Version, FontWeight = FontWeights.SemiBold,
+                Foreground = (System.Windows.Media.Brush)FindResource("Cyan"), Margin = new Thickness(0, 6, 0, 2),
+            });
+            foreach (var change in release.Changes)
+                ChangelogPanel.Children.Add(new TextBlock
+                {
+                    Text = "•  " + change, TextWrapping = TextWrapping.Wrap, FontSize = 12,
+                    Foreground = (System.Windows.Media.Brush)FindResource("TextDim"),
+                });
+        }
+    }
 
     private void SetStatus(string status, string color, string detail, string? time = null)
     {
@@ -221,6 +263,7 @@ public partial class MainWindow : Window
     {
         LogList.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {text}");
         while (LogList.Items.Count > 100) LogList.Items.RemoveAt(100);
+        LogTitle.Text = $"Registro de eventos ({LogList.Items.Count})";
     }
 
     /// <summary>Aviso con globo y voz (si las voces están activadas).</summary>
@@ -259,7 +302,12 @@ public partial class MainWindow : Window
             _lastLeft = null;
             _lowTime.Reset();
             SetStatus("Error", "#FF5370", result.Message);
-            if (!result.Retryable && TrySwitchAccount()) return (false, true);
+            if (!result.Retryable)
+            {
+                var exhausted = Exhausted.IsExhausted(result.Message);
+                if (TrySwitchAccount(exhausted)) return (false, true);
+                if (exhausted) Alert(Exhausted.Phrase(_settings.User, null));
+            }
         }
         return (result.Ok, result.Retryable);
     }
@@ -269,6 +317,16 @@ public partial class MainWindow : Window
     {
         _failedAccounts.Clear();
         _lastLeft = TimeFormat.Parse(time);
+        if (_lastLeft is <= 0)
+        {
+            // El contador llegó a cero con la cuenta en uso
+            if (!_exhaustedSpoken)
+            {
+                _exhaustedSpoken = true;
+                Alert($"La cuenta {_settings.User} se quedó sin tiempo.");
+            }
+        }
+        else _exhaustedSpoken = false;
         if (_lowTime.Check(_lastLeft, _settings.WarnMinutes))
         {
             var m = (_lastLeft!.Value + 59) / 60;
@@ -277,7 +335,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>La cuenta en uso no sirve (sin tiempo, saldo o clave): pasa a la siguiente si hay otra.</summary>
-    private bool TrySwitchAccount()
+    private bool TrySwitchAccount(bool exhausted)
     {
         _failedAccounts.Add(_settings.User);
         var names = _settings.Accounts.Select(a => a.User).ToList();
@@ -286,7 +344,7 @@ public partial class MainWindow : Window
         _settings.SetActive(next);
         _settings.Save();
         SetStatus("Conectando", "#22E5FF", "Cambiando a la cuenta " + _settings.User);
-        Alert($"Cuenta {old} sin servicio; cambiando a {_settings.User}");
+        Alert(exhausted ? Exhausted.Phrase(old, _settings.User) : $"Cuenta {old} sin servicio; cambiando a {_settings.User}");
         RefreshAccounts();
         _skipSleep = true;
         return true;
