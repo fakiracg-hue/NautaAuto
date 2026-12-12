@@ -13,7 +13,7 @@ android {
         targetSdk = 34
         // Número de compilación = número de ejecución de GitHub Actions (1 en compilaciones locales)
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.5.1"
+        versionName = "1.5.2"
     }
     defaultConfig {
         // Clave maestra de activación. En CI viene del secreto ACTIVATION_SECRET de GitHub.

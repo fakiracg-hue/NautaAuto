@@ -102,6 +102,26 @@ class NautaRepositoryTest {
         assertTrue((repo.login(creds) as LoginResult.Failure).retryable)
     }
 
+    @Test fun `error 28521199 se reintenta una vez con sesion nueva`() = runTest {
+        reply(form())
+        reply("""<script>alert("No se pudo autorizar al usuario. Error 28521199");</script>""")
+        reply(form())
+        reply(loggedIn)
+        reply("02:00:00")
+        assertEquals(LoginResult.Success("02:00:00"), repo.login(creds))
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test fun `error 28521199 persistente es transitorio y generico`() = runTest {
+        repeat(2) {
+            reply(form())
+            reply("""<script>alert("No se pudo autorizar al usuario. Error 28521199");</script>""")
+        }
+        val result = repo.login(creds) as LoginResult.Failure
+        assertTrue(result.retryable && result.generic)
+        assertEquals(4, server.requestCount)
+    }
+
     @Test fun `HTML cambiado da un error claro sin enviar credenciales`() = runTest {
         reply("<html><body>Nuevo portal</body></html>")
         val result = repo.login(creds) as LoginResult.Failure

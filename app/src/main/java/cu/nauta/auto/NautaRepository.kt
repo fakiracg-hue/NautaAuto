@@ -2,6 +2,7 @@ package cu.nauta.auto
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -59,7 +60,13 @@ sealed interface ConnectionStatus {
 sealed interface LoginResult {
     data class Success(val timeLeft: String?) : LoginResult
     /** [retryable] = false cuando repetir no sirve (clave errónea, sin saldo, HTML cambiado). */
-    data class Failure(val message: String, val retryable: Boolean, val certProblem: Boolean = false) : LoginResult
+    data class Failure(
+        val message: String,
+        val retryable: Boolean,
+        val certProblem: Boolean = false,
+        /** Error genérico de autorización del portal (p. ej. 28521199): transitorio, conviene espaciar los intentos. */
+        val generic: Boolean = false,
+    ) : LoginResult
 }
 
 /** Único destino autorizado para enviar credenciales. */
@@ -89,6 +96,7 @@ class NautaRepository(
     private val onCertProblem: () -> Boolean = { false },
 ) {
     private val PERMANENT = Regex("incorrect|saldo|no existe|bloquead", RegexOption.IGNORE_CASE)
+    private val GENERIC = Regex("28521199|no se pudo autorizar", RegexOption.IGNORE_CASE)
     private val mutex = Mutex() // evita dos logins simultáneos (UI + WorkManager)
 
     private fun client(): OkHttpClient = (clientProvider() ?: throw PortalError("Sin red Wi-Fi o Ethernet"))
@@ -123,8 +131,17 @@ class NautaRepository(
 
     suspend fun login(credentials: Credentials): LoginResult = mutex.withLock {
         withContext(io) {
-            val first = loginOnce(credentials)
-            if (first is LoginResult.Failure && first.certProblem && onCertProblem()) loginOnce(credentials) else first
+            var result = loginOnce(credentials)
+            if (result is LoginResult.Failure && result.certProblem && onCertProblem()) result = loginOnce(credentials)
+            if (result is LoginResult.Failure && result.generic) {
+                // Error 28521199: datos de sesión en conflicto o portal saturado. Un único reintento
+                // con todo nuevo (cookies, sesión guardada y conexiones abiertas) tras una breve pausa
+                clearSession()
+                clientProvider()?.connectionPool?.evictAll()
+                delay(2_500)
+                result = loginOnce(credentials)
+            }
+            result
         }
     }
 
@@ -166,7 +183,12 @@ class NautaRepository(
         if (uuid == null) {
             PortalParser.alertMessage(result.body)?.let {
                 // Solo es definitivo lo que no se arregla solo (clave, saldo, bloqueo)
-                return LoginResult.Failure("Portal: $it", retryable = !PERMANENT.containsMatchIn(it))
+                val generic = GENERIC.containsMatchIn(it)
+                return LoginResult.Failure(
+                    "Portal: $it" + if (generic) " (error temporal del portal; se reintenta con sesión nueva)" else "",
+                    retryable = !PERMANENT.containsMatchIn(it),
+                    generic = generic,
+                )
             }
             if (!result.body.contains("Logged in", ignoreCase = true)) {
                 throw IOException("Respuesta de login no reconocida")

@@ -7,6 +7,13 @@ data class Release(val version: String, val changes: List<String>)
 object Changelog {
     val releases = listOf(
         Release(
+            "1.5.2",
+            listOf(
+                "Las cuentas Nauta Plus muestran el tiempo restante con el formato original del portal (HH:MM:SS)",
+                "Error 28521199 «No se pudo autorizar al usuario»: se reintenta con sesión y conexión nuevas y se espera más entre intentos para no bloquear la cuenta",
+            ),
+        ),
+        Release(
             "1.5.1",
             listOf(
                 "Las cuentas Nauta Plus muestran el tiempo restante en días, horas, minutos y segundos",

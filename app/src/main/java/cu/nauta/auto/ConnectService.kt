@@ -80,6 +80,7 @@ class ConnectService : Service() {
             var connected = false
             var timeLeft: String? = null
             var switched = false
+            var generic = false
             try {
                 when (val status = app.repository.checkStatus()) {
                     ConnectionStatus.Online -> {
@@ -99,6 +100,7 @@ class ConnectService : Service() {
                             }
                             is LoginResult.Failure -> {
                                 publish(ServiceEvent(Indicator.ERROR, result.message))
+                                generic = result.generic
                                 // Insistir con datos erróneos (clave, saldo, bloqueo) puede bloquear la cuenta
                                 if (!result.retryable) {
                                     failed += credentials.username
@@ -140,6 +142,9 @@ class ConnectService : Service() {
             // Aviso de poco tiempo; la espera se acorta para no pasarse del umbral
             val left = if (connected) timeLeft?.let(TimeFormat::parse) else null
             var wait = retryDelayMillis(failures)
+            // Error genérico del portal: insistir cada pocos segundos acerca la cuenta al bloqueo
+            // (código de verificación tras 5 fallos, bloqueo de 5 min tras 30). Se espacia hasta 5 min.
+            if (generic) wait = maxOf(wait, minOf(60_000L * failures, 300_000L))
             if (left != null && left <= 0L) {
                 // El contador llegó a cero con la cuenta en uso
                 if (!exhaustedSpoken) {
