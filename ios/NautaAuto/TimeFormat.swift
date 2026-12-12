@@ -8,6 +8,12 @@ enum TimeFormat {
         return h * 3600 + m * 60 + s
     }
 
+    /// Días, horas, minutos y segundos (Nauta Plus): "12d 05h 03m 09s".
+    static func formatDhms(_ seconds: Int) -> String {
+        let t = max(0, seconds)
+        return String(format: "%dd %02dh %02dm %02ds", t / 86400, t % 86400 / 3600, t % 3600 / 60, t % 60)
+    }
+
     static func format(_ seconds: Int) -> String {
         let t = max(0, seconds)
         return String(format: "%02d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60)

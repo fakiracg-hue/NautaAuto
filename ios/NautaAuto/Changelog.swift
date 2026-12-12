@@ -9,6 +9,10 @@ struct Release {
 /// Historial de cambios, de la versión más reciente a la más antigua.
 enum Changelog {
     static let releases: [Release] = [
+        Release(version: "1.5.1", changes: [
+            "Las cuentas Nauta Plus muestran el tiempo restante en días, horas, minutos y segundos",
+            "El símbolo de infinito ahora es más pequeño",
+        ]),
         Release(version: "1.5.0", changes: [
             "Las cuentas Nauta Plus muestran un símbolo de infinito animado en lugar del contador",
             "Se muestra el número de versión y de compilación",

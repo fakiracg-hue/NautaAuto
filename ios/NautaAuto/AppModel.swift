@@ -142,7 +142,7 @@ final class AppModel: ObservableObject {
     }
 
     private func renderTime() {
-        let text = indicator == .connected ? currentSeconds().map(TimeFormat.format) ?? "—" : "—"
+        let text = indicator == .connected ? currentSeconds().map { isPlus ? TimeFormat.formatDhms($0) : TimeFormat.format($0) } ?? "—" : "—"
         if timeLeft != text { timeLeft = text }
     }
 

@@ -130,20 +130,20 @@ private struct InfinityLoop: View {
 
     var body: some View {
         ZStack {
-            InfinityShape().stroke(jCyan.opacity(active ? 0.25 : 0.18), style: StrokeStyle(lineWidth: 9, lineCap: .round))
+            InfinityShape().stroke(jCyan.opacity(active ? 0.25 : 0.18), style: StrokeStyle(lineWidth: 4, lineCap: .round))
             if active {
                 InfinityShape()
                     .trim(from: glint, to: glint + 0.28)
                     .stroke(LinearGradient(colors: [jBlue, jCyan, jPurple], startPoint: .leading, endPoint: .trailing),
-                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 // el tramo que pasa del final vuelve a entrar por el principio
                 InfinityShape()
                     .trim(from: 0, to: max(0, glint + 0.28 - 1))
                     .stroke(LinearGradient(colors: [jBlue, jCyan, jPurple], startPoint: .leading, endPoint: .trailing),
-                            style: StrokeStyle(lineWidth: 9, lineCap: .round))
+                            style: StrokeStyle(lineWidth: 4, lineCap: .round))
             }
         }
-        .frame(width: 180, height: 84)
+        .frame(width: 84, height: 40)
         .onAppear {
             withAnimation(.linear(duration: 2.6).repeatForever(autoreverses: false)) { glint = 1 }
         }
@@ -312,8 +312,9 @@ struct HomeView: View {
             }
             VStack(spacing: 2) {
                 if model.isPlus {
-                    Text("Nauta Plus · sin límite de tiempo").font(.caption).foregroundColor(textDim)
-                    InfinityLoop(active: model.indicator == .connected).padding(.top, 4)
+                    Text("Nauta Plus · tiempo restante").font(.caption).foregroundColor(textDim)
+                    Text(model.timeLeft).font(.title2.bold().monospacedDigit()).foregroundColor(jCyan)
+                    InfinityLoop(active: model.indicator == .connected).padding(.top, 6)
                 } else {
                     Text("Tiempo restante (última consulta)").font(.caption).foregroundColor(textDim)
                     Text(model.timeLeft).font(.title.bold().monospacedDigit()).foregroundColor(jCyan)
