@@ -142,7 +142,7 @@ final class AppModel: ObservableObject {
     }
 
     private func renderTime() {
-        let text = indicator == .connected ? currentSeconds().map { isPlus ? TimeFormat.formatDhms($0) : TimeFormat.format($0) } ?? "—" : "—"
+        let text = indicator == .connected ? currentSeconds().map(TimeFormat.format) ?? "—" : "—"
         if timeLeft != text { timeLeft = text }
     }
 
@@ -323,6 +323,9 @@ final class AppModel: ObservableObject {
                 if !retry { blocked = true }
                 failures = connected ? 0 : failures + 1
                 var wait = Portal.retryDelay(failures)
+                // Error genérico del portal: insistir cada pocos segundos acerca la cuenta al bloqueo
+                // (código de verificación tras 5 fallos, bloqueo de 5 min tras 30). Se espacia hasta 5 min.
+                if genericFailure { wait = max(wait, min(60 * TimeInterval(failures), 300)) }
                 // Para no pasarse del umbral del aviso de poco tiempo
                 if connected, let left = lastLeft, warnMinutes > 0, left > warnMinutes * 60 {
                     wait = min(wait, TimeInterval(left - warnMinutes * 60 + 1))
@@ -333,7 +336,10 @@ final class AppModel: ObservableObject {
     }
 
     /// Un ciclo de comprobación y login. Devuelve (conectado, se puede reintentar).
+    private var genericFailure = false
+
     private func attempt() async -> (Bool, Bool) {
+        genericFailure = false
         switch await client.check() {
         case .online:
             set(.connected, "Hay Internet")
@@ -349,6 +355,7 @@ final class AppModel: ObservableObject {
         }
         set(.connecting, "Iniciando sesión…")
         let result = await client.login(user: store.user, password: store.password)
+        genericFailure = !result.ok && result.generic
         store.session = client.session
         if result.ok {
             set(.connected, result.message)

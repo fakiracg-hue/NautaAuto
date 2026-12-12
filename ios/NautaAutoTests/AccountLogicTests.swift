@@ -64,14 +64,7 @@ final class AccountLogicTests: XCTestCase {
     func testHistorialDeCambios() {
         let versions = Changelog.releases.map { $0.version }
         XCTAssertEqual(Set(versions).count, versions.count)
-        XCTAssertEqual(versions.first, "1.5.1")
+        XCTAssertEqual(versions.first, "1.5.2")
         XCTAssertTrue(Changelog.releases.allSatisfy { !$0.changes.isEmpty })
-    }
-
-    func testTiempoPlusEnDiasHorasMinutosSegundos() {
-        XCTAssertEqual(TimeFormat.formatDhms(9), "0d 00h 00m 09s")
-        XCTAssertEqual(TimeFormat.formatDhms(86400 + 3600 + 60 + 1), "1d 01h 01m 01s")
-        XCTAssertEqual(TimeFormat.formatDhms(30 * 86400), "30d 00h 00m 00s")
-        XCTAssertEqual(TimeFormat.formatDhms(-5), "0d 00h 00m 00s")
     }
 }

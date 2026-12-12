@@ -313,7 +313,7 @@ struct HomeView: View {
             VStack(spacing: 2) {
                 if model.isPlus {
                     Text("Nauta Plus · tiempo restante").font(.caption).foregroundColor(textDim)
-                    Text(model.timeLeft).font(.title2.bold().monospacedDigit()).foregroundColor(jCyan)
+                    Text(model.timeLeft).font(.title.bold().monospacedDigit()).foregroundColor(jCyan)
                     InfinityLoop(active: model.indicator == .connected).padding(.top, 6)
                 } else {
                     Text("Tiempo restante (última consulta)").font(.caption).foregroundColor(textDim)

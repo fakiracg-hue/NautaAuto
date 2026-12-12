@@ -65,6 +65,30 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(c.session?.uuid, "U9")
     }
 
+    func testError28521199SeReintentaUnaVezConSesionNueva() async {
+        reply(form)
+        reply("<script>alert(\"No se pudo autorizar al usuario. Error 28521199\");</script>")
+        reply(form)
+        reply("ATTRIBUTE_UUID=U9&CSRFHW=abc")
+        reply("02:00:00")
+        let c = client()
+        c.genericRetryPause = 0
+        let result = await c.login(user: "a@nauta.com.cu", password: "x")
+        XCTAssertTrue(result.ok)
+        XCTAssertEqual(c.session?.uuid, "U9")
+    }
+
+    func testError28521199PersistenteEsTransitorio() async {
+        let bad = "<script>alert(\"No se pudo autorizar al usuario. Error 28521199\");</script>"
+        reply(form); reply(bad); reply(form); reply(bad)
+        let c = client()
+        c.genericRetryPause = 0
+        let result = await c.login(user: "a@nauta.com.cu", password: "x")
+        XCTAssertFalse(result.ok)
+        XCTAssertTrue(result.retryable)
+        XCTAssertTrue(result.generic)
+    }
+
     func testClaveErroneaNoSeReintenta() async {
         reply(form)
         reply("<script>alert(\"Contraseña incorrecta\");</script>")

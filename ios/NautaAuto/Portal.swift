@@ -38,6 +38,11 @@ enum Portal {
         message.range(of: "incorrect|saldo|no existe|bloquead", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// Error genérico de autorización (p. ej. 28521199): transitorio.
+    static func isGeneric(_ message: String) -> Bool {
+        message.range(of: "28521199|no se pudo autorizar", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
     /// Espera entre intentos: 5, 10, 20, 40 y 60 s. Conectado: 30 s.
     static func retryDelay(_ failures: Int) -> TimeInterval {
         failures <= 0 ? 30 : min(5 * pow(2, Double(min(failures - 1, 4))), 60)

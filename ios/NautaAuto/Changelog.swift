@@ -9,6 +9,10 @@ struct Release {
 /// Historial de cambios, de la versión más reciente a la más antigua.
 enum Changelog {
     static let releases: [Release] = [
+        Release(version: "1.5.2", changes: [
+            "Las cuentas Nauta Plus muestran el tiempo restante con el formato original del portal (HH:MM:SS)",
+            "Error 28521199 «No se pudo autorizar al usuario»: se reintenta con sesión y conexión nuevas y se espera más entre intentos para no bloquear la cuenta",
+        ]),
         Release(version: "1.5.1", changes: [
             "Las cuentas Nauta Plus muestran el tiempo restante en días, horas, minutos y segundos",
             "El símbolo de infinito ahora es más pequeño",

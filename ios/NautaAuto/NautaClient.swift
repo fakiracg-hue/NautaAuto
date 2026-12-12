@@ -16,6 +16,8 @@ struct LoginResult {
     let message: String
     var retryable = true
     var timeLeft: String?
+    /// Error genérico de autorización del portal (p. ej. 28521199): transitorio.
+    var generic = false
 }
 
 /// Único destino autorizado para enviar credenciales.
@@ -45,6 +47,8 @@ private struct Page { let url: URL; let body: String; let code: Int }
 /// Protocolo del portal. La contraseña nunca se registra.
 final class NautaClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
     var session: Session?
+    /// Pausa antes del reintento con sesión nueva tras un error genérico del portal.
+    var genericRetryPause: TimeInterval = 2.5
     /// Se llama cuando el certificado del portal se fija o se renueva (true = había uno distinto).
     var onPinChanged: ((Bool) -> Void)?
     private let portal: URL
@@ -136,6 +140,18 @@ final class NautaClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
     }
 
     func login(user: String, password: String) async -> LoginResult {
+        var result = await loginWithRenewal(user: user, password: password)
+        if !result.ok && result.generic {
+            // Error 28521199: datos de sesión en conflicto o portal saturado. Un único reintento
+            // con todo nuevo (cookies y sesión guardada) tras una breve pausa
+            session = nil
+            try? await Task.sleep(nanoseconds: UInt64(genericRetryPause * 1_000_000_000))
+            result = await loginWithRenewal(user: user, password: password)
+        }
+        return result
+    }
+
+    private func loginWithRenewal(user: String, password: String) async -> LoginResult {
         do {
             do {
                 return try await doLogin(user: user, password: password)
@@ -173,7 +189,11 @@ final class NautaClient: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
         guard let uuid = Portal.attributeUuid(page.body + " " + page.url.absoluteString) else {
             if let alert = Portal.alert(page.body) {
                 // Solo es definitivo lo que no se arregla solo (clave, saldo, bloqueo)
-                return LoginResult(ok: false, message: "Portal: \(alert)", retryable: !Portal.isPermanent(alert))
+                let generic = Portal.isGeneric(alert)
+                return LoginResult(
+                    ok: false,
+                    message: "Portal: \(alert)" + (generic ? " (error temporal del portal; se reintenta con sesión nueva)" : ""),
+                    retryable: !Portal.isPermanent(alert), generic: generic)
             }
             if page.body.range(of: "Logged in", options: .caseInsensitive) != nil {
                 return LoginResult(ok: true, message: "Sesión iniciada", timeLeft: Portal.time(page.body))
