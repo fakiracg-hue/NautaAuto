@@ -11,13 +11,6 @@ public static class TimeFormat
         return h * 3600 + m * 60 + s;
     }
 
-    /// <summary>Días, horas, minutos y segundos (Nauta Plus): "12d 05h 03m 09s".</summary>
-    public static string FormatDhms(long seconds)
-    {
-        var t = Math.Max(0, seconds);
-        return $"{t / 86400}d {t % 86400 / 3600:00}h {t % 3600 / 60:00}m {t % 60:00}s";
-    }
-
     public static string Format(long seconds)
     {
         var t = Math.Max(0, seconds);

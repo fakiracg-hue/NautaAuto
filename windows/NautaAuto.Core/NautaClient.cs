@@ -4,7 +4,7 @@ namespace NautaAuto.Core;
 
 public record Session(string Username, string Uuid, string Csrf, string UserIp);
 public enum Status { Online, NeedsLogin, Unreachable }
-public record LoginResult(bool Ok, string Message, bool Retryable = true, string? TimeLeft = null);
+public record LoginResult(bool Ok, string Message, bool Retryable = true, string? TimeLeft = null, bool Generic = false);
 
 /// <summary>Protocolo del portal. La contraseña nunca se registra.</summary>
 public sealed class NautaClient
@@ -52,8 +52,16 @@ public sealed class NautaClient
         await _lock.WaitAsync();
         try
         {
-            try { return await DoLoginAsync(user, password); }
-            catch (SessionExpiredException) { Session = null; return await DoLoginAsync(user, password); }
+            var result = await LoginWithRenewalAsync(user, password);
+            if (result is { Ok: false, Generic: true })
+            {
+                // Error 28521199: datos de sesión en conflicto o portal saturado. Un único reintento
+                // con todo nuevo (cookies y sesión guardada) tras una breve pausa
+                Session = null;
+                await Task.Delay(GenericRetryPause);
+                result = await LoginWithRenewalAsync(user, password);
+            }
+            return result;
         }
         catch (PortalException e) { return new(false, e.Message, Retryable: false); }
         catch (SessionExpiredException) { return new(false, "El portal cerró la sesión"); }
@@ -63,6 +71,15 @@ public sealed class NautaClient
         }
         catch (Exception e) when (IsNetworkError(e)) { return new(false, "El portal no responde"); }
         finally { _lock.Release(); }
+    }
+
+    /// <summary>Pausa antes del reintento con sesión nueva tras un error genérico del portal.</summary>
+    public TimeSpan GenericRetryPause { get; set; } = TimeSpan.FromSeconds(2.5);
+
+    private async Task<LoginResult> LoginWithRenewalAsync(string user, string password)
+    {
+        try { return await DoLoginAsync(user, password); }
+        catch (SessionExpiredException) { Session = null; return await DoLoginAsync(user, password); }
     }
 
     private async Task<LoginResult> DoLoginAsync(string user, string password)
@@ -78,7 +95,11 @@ public sealed class NautaClient
         if (uuid == null)
         {
             var alert = Portal.Alert(page.Body);
-            if (alert != null) return new(false, "Portal: " + alert, Retryable: !Portal.IsPermanent(alert));
+            if (alert != null) {
+                var generic = Portal.IsGeneric(alert);
+                return new(false, "Portal: " + alert + (generic ? " (error temporal del portal; se reintenta con sesión nueva)" : ""),
+                    Retryable: !Portal.IsPermanent(alert), Generic: generic);
+            }
             return page.Body.Contains("Logged in", StringComparison.OrdinalIgnoreCase)
                 ? new(true, "Sesión iniciada", TimeLeft: Portal.Time(page.Body))
                 : new(false, "Respuesta de login no reconocida");

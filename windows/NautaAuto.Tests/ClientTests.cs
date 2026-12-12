@@ -47,6 +47,29 @@ public class ClientTests
     }
 
     [Fact]
+    public async Task Error28521199SeReintentaUnaVezConSesionNueva()
+    {
+        var (client, seen) = Create(Ok(Form), Ok("""alert("No se pudo autorizar al usuario. Error 28521199");"""),
+            Ok(Form), Ok("ATTRIBUTE_UUID=U9&CSRFHW=abc"), Ok("02:00:00"));
+        client.GenericRetryPause = TimeSpan.Zero;
+        var result = await client.LoginAsync("a@nauta.com.cu", "x");
+        Assert.True(result.Ok);
+        Assert.Equal(5, seen.Count);
+    }
+
+    [Fact]
+    public async Task Error28521199PersistenteEsTransitorio()
+    {
+        var bad = """alert("No se pudo autorizar al usuario. Error 28521199");""";
+        var (client, _) = Create(Ok(Form), Ok(bad), Ok(Form), Ok(bad));
+        client.GenericRetryPause = TimeSpan.Zero;
+        var result = await client.LoginAsync("a@nauta.com.cu", "x");
+        Assert.False(result.Ok);
+        Assert.True(result.Retryable);
+        Assert.True(result.Generic);
+    }
+
+    [Fact]
     public async Task OtroHostSeBloquea()
     {
         var (client, seen) = Create(Ok(Form.Replace("/LoginServlet", "https://malo.example/x")));

@@ -167,13 +167,12 @@ public partial class MainWindow : Window
 
     private void RenderTime()
     {
-        // Nauta Plus: tiempo en días, horas, minutos y segundos, con un pequeño infinito animado
+        // Nauta Plus: mismo contador del portal (HH:MM:SS) con un pequeño infinito animado
         var plus = UsernameFormat.IsPlus(_settings.User);
         PlusPanel.Visibility = plus ? Visibility.Visible : Visibility.Collapsed;
         InfinityGlint.Visibility = plus && _connected ? Visibility.Visible : Visibility.Collapsed;
-        TimeText.FontSize = plus ? 24 : 30;
         TimeCaption.Text = plus ? "Nauta Plus · tiempo restante" : "Tiempo restante";
-        TimeText.Text = _connected && CurrentSeconds() is { } s ? (plus ? TimeFormat.FormatDhms(s) : TimeFormat.Format(s)) : "—";
+        TimeText.Text = _connected && CurrentSeconds() is { } s ? TimeFormat.Format(s) : "—";
     }
 
     private static void Toggle(UIElement body, TextBlock arrow)
@@ -276,8 +275,11 @@ public partial class MainWindow : Window
     private void SaveSession() { _settings.Session = _client.Session; _settings.Save(); }
 
     /// <summary>Un ciclo de comprobación y login. Devuelve (conectado, se puede reintentar).</summary>
+    private bool _genericFailure;
+
     private async Task<(bool, bool)> AttemptAsync()
     {
+        _genericFailure = false;
         switch (await _client.CheckAsync())
         {
             case Status.Online:
@@ -291,6 +293,7 @@ public partial class MainWindow : Window
         }
         SetStatus("Conectando", "#22E5FF", "Iniciando sesión…");
         var result = await _client.LoginAsync(_settings.User, _settings.Password);
+        _genericFailure = !result.Ok && result.Generic;
         SaveSession();
         if (result.Ok)
         {
@@ -399,6 +402,9 @@ public partial class MainWindow : Window
                 if (!retry) _blocked = true;
                 failures = connected ? 0 : failures + 1;
                 var wait = Portal.RetryDelay(failures);
+                // Error genérico del portal: insistir cada pocos segundos acerca la cuenta al bloqueo
+                // (código de verificación tras 5 fallos, bloqueo de 5 min tras 30). Se espacia hasta 5 min.
+                if (_genericFailure) wait = TimeSpan.FromSeconds(Math.Max(wait.TotalSeconds, Math.Min(60 * failures, 300)));
                 // Para no pasarse del umbral del aviso de poco tiempo
                 if (connected && _lastLeft is { } left && _settings.WarnMinutes > 0 && left > _settings.WarnMinutes * 60L)
                 {

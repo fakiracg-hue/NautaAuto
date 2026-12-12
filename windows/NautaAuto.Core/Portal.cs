@@ -36,6 +36,10 @@ public static class Portal
     public static bool IsPermanent(string message) =>
         Regex.IsMatch(message, "incorrect|saldo|no existe|bloquead", RegexOptions.IgnoreCase);
 
+    /// <summary>Error genérico de autorización (p. ej. 28521199): transitorio.</summary>
+    public static bool IsGeneric(string message) =>
+        Regex.IsMatch(message, "28521199|no se pudo autorizar", RegexOptions.IgnoreCase);
+
     /// <summary>Espera entre intentos: 5, 10, 20, 40, 60 s. Conectado: 30 s.</summary>
     public static TimeSpan RetryDelay(int failures) =>
         TimeSpan.FromSeconds(failures <= 0 ? 30 : Math.Min(5 << Math.Min(failures - 1, 4), 60));

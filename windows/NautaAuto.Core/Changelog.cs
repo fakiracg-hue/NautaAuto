@@ -10,6 +10,11 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<Release> Releases = new Release[]
     {
+        new("1.5.2", new[]
+        {
+            "Las cuentas Nauta Plus muestran el tiempo restante con el formato original del portal (HH:MM:SS)",
+            "Error 28521199 «No se pudo autorizar al usuario»: se reintenta con sesión y conexión nuevas y se espera más entre intentos para no bloquear la cuenta",
+        }),
         new("1.5.1", new[]
         {
             "Las cuentas Nauta Plus muestran el tiempo restante en días, horas, minutos y segundos",
