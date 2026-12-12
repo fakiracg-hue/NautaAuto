@@ -10,6 +10,11 @@ public static class Changelog
 {
     public static readonly IReadOnlyList<Release> Releases = new Release[]
     {
+        new("1.5.1", new[]
+        {
+            "Las cuentas Nauta Plus muestran el tiempo restante en días, horas, minutos y segundos",
+            "El símbolo de infinito ahora es más pequeño",
+        }),
         new("1.5.0", new[]
         {
             "Las cuentas Nauta Plus muestran un símbolo de infinito animado en lugar del contador",

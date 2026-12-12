@@ -167,13 +167,13 @@ public partial class MainWindow : Window
 
     private void RenderTime()
     {
-        // Nauta Plus no tiene contador: se muestra un infinito animado
+        // Nauta Plus: tiempo en días, horas, minutos y segundos, con un pequeño infinito animado
         var plus = UsernameFormat.IsPlus(_settings.User);
         PlusPanel.Visibility = plus ? Visibility.Visible : Visibility.Collapsed;
         InfinityGlint.Visibility = plus && _connected ? Visibility.Visible : Visibility.Collapsed;
-        TimeText.Visibility = plus ? Visibility.Collapsed : Visibility.Visible;
-        TimeCaption.Text = plus ? "Nauta Plus · sin límite de tiempo" : "Tiempo restante";
-        TimeText.Text = _connected && CurrentSeconds() is { } s ? TimeFormat.Format(s) : "—";
+        TimeText.FontSize = plus ? 24 : 30;
+        TimeCaption.Text = plus ? "Nauta Plus · tiempo restante" : "Tiempo restante";
+        TimeText.Text = _connected && CurrentSeconds() is { } s ? (plus ? TimeFormat.FormatDhms(s) : TimeFormat.Format(s)) : "—";
     }
 
     private static void Toggle(UIElement body, TextBlock arrow)
