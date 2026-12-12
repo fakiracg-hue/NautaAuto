@@ -36,7 +36,15 @@ class NewFeaturesTest {
     @Test fun `el historial va de la version mas reciente a la mas antigua y la actual esta incluida`() {
         val versions = Changelog.releases.map { it.version }
         assertEquals(versions.distinct(), versions)
-        assertEquals("1.5.0", versions.first())
+        assertEquals("1.5.1", versions.first())
         assertTrue(Changelog.releases.all { it.changes.isNotEmpty() })
+    }
+
+    @Test
+    fun `tiempo Plus en dias horas minutos y segundos`() {
+        assertEquals("0d 00h 00m 09s", TimeFormat.formatDhms(9))
+        assertEquals("1d 01h 01m 01s", TimeFormat.formatDhms(86400 + 3600 + 60 + 1))
+        assertEquals("30d 00h 00m 00s", TimeFormat.formatDhms(30L * 86400))
+        assertEquals("0d 00h 00m 00s", TimeFormat.formatDhms(-5))
     }
 }

@@ -7,6 +7,13 @@ data class Release(val version: String, val changes: List<String>)
 object Changelog {
     val releases = listOf(
         Release(
+            "1.5.1",
+            listOf(
+                "Las cuentas Nauta Plus muestran el tiempo restante en días, horas, minutos y segundos",
+                "El símbolo de infinito ahora es más pequeño",
+            ),
+        ),
+        Release(
             "1.5.0",
             listOf(
                 "Las cuentas Nauta Plus muestran un símbolo de infinito animado en lugar del contador",

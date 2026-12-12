@@ -171,7 +171,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun renderTime() {
         val connected = _state.value.indicator == Indicator.CONNECTED
-        val text = if (connected) currentSeconds()?.let(TimeFormat::format) ?: "—" else "—"
+        val text = if (connected) currentSeconds()?.let { if (_state.value.isPlus) TimeFormat.formatDhms(it) else TimeFormat.format(it) } ?: "—" else "—"
         _state.update { if (it.timeLeft == text) it else it.copy(timeLeft = text) }
     }
 

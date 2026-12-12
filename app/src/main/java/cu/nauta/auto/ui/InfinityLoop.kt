@@ -37,8 +37,8 @@ fun InfinityLoop(active: Boolean, modifier: Modifier = Modifier) {
         infiniteRepeatable(tween(1300), RepeatMode.Reverse),
         label = "brillo",
     )
-    Canvas(modifier.width(180.dp).height(84.dp)) {
-        val a = size.width / 2f - 8.dp.toPx()
+    Canvas(modifier.width(84.dp).height(40.dp)) {
+        val a = size.width / 2f - 4.dp.toPx()
         val cx = size.width / 2f
         val cy = size.height / 2f
         val path = Path()
@@ -50,7 +50,7 @@ fun InfinityLoop(active: Boolean, modifier: Modifier = Modifier) {
             val y = cy + (a * sin(t) * cos(t) / d * 1.5).toFloat()
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        val width = 9.dp.toPx()
+        val width = 4.dp.toPx()
         // Trazo base tenue
         drawPath(path, JCyan.copy(alpha = if (active) 0.25f else 0.18f), style = Stroke(width, cap = StrokeCap.Round))
         if (!active) return@Canvas
